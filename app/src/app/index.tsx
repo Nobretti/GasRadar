@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { EvStationResult, StationResult } from '@gasradar/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -86,14 +87,30 @@ export default function NearbyScreen() {
     [ev, evStations, fuelStations],
   );
 
-  // New results: select the best again and frame origin + best options.
+  // New results: select the best again and frame origin + best options. Not when the results
+  // only changed because the GPS position moved (live tracking): then leave the map and the
+  // user's selection alone. The locate-me button (fixId) and any search/filter change refit.
   const activeData = ev ? evQuery.data : fuelQuery.data;
+  const activeIsStale = ev ? evQuery.isPlaceholderData : fuelQuery.isPlaceholderData;
+  const fitKey = JSON.stringify([
+    ev,
+    origin,
+    origin.kind === 'gps' ? (loc.status === 'ok' ? 'gps' : loc.coords ? 'approx' : 'fallback') : '',
+    loc.fixId,
+    prefs.fuels,
+    prefs.brands,
+    prefs.radiusKm,
+    prefs.ev,
+  ]);
+  const lastFitKey = useRef<string | null>(null);
   useEffect(() => {
+    if (!center || !activeData || activeIsStale) return;
+    if (lastFitKey.current === fitKey) return; // passive GPS movement
+    lastFitKey.current = fitKey;
     setSelectedId(null);
-    if (!center || !activeData) return;
     map.current?.fitTo([center, ...activeData.stations.slice(0, 6)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeData]);
+  }, [activeData, activeIsStale, fitKey]);
 
   const focusStation = (id: number) => {
     setSelectedId(id);
@@ -159,10 +176,14 @@ export default function NearbyScreen() {
             <View style={styles.searchRight}>
               {/* Phone: the search bar fills the top, so the mode toggle sits at its right end. */}
               {!wide && <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} flat />}
-              <Pressable hitSlop={8} onPress={() => router.push('/filters')} accessibilityLabel="Filtros">
-                <View style={[styles.filterBtn, { backgroundColor: t.surface }]}>
-                  <Text style={{ color: t.text, fontWeight: '700' }}>Filtros</Text>
-                </View>
+              <Pressable
+                hitSlop={8}
+                onPress={() => router.push('/filters')}
+                accessibilityRole="button"
+                accessibilityLabel="Filtros"
+                style={({ pressed }) => [styles.filterBtn, { backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Ionicons name="options-outline" size={22} color={t.text} />
               </Pressable>
             </View>
           }
@@ -318,7 +339,7 @@ const styles = StyleSheet.create({
   topWide: { left: 16, right: undefined, width: SIDEBAR_WIDTH },
   chips: { marginHorizontal: -12, paddingHorizontal: 12 },
   dropdowns: { gap: 8, paddingVertical: 4, paddingHorizontal: 2 },
-  filterBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  filterBtn: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   searchRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   listLink: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 4 },
   listCount: { fontSize: 12, fontWeight: '600' },

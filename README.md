@@ -48,6 +48,41 @@ The public OSM tile server is fine for testing. Use a tile provider for producti
 
 Whole backend in Docker (API + nightly/3×-daily ingestion cron): `docker compose up -d --build`.
 
+### Deploy the server on Railway
+
+1. **Database:** in a Railway project, add **PostGIS** from the template gallery (search "PostGIS").
+   The plain Postgres template has no PostGIS, and the API would refuse to start.
+2. **API service:** add a service from this GitHub repo. Leave **Root Directory** empty (repo root),
+   because the Dockerfile needs `shared/` too.
+3. **API variables:**
+
+   | Variable | Value |
+   |---|---|
+   | `RAILWAY_DOCKERFILE_PATH` | `server/Dockerfile` |
+   | `DATABASE_URL` | reference the database's private URL: `${{PostGIS.DATABASE_URL}}` (use your DB service's name) |
+   | `RUN_SCHEDULER` | `true` (ingestion crons; the first full ingest runs at boot while the DB is empty) |
+   | `OCM_API_KEY` | your Open Charge Map key (electric mode) |
+
+   Railway sets `PORT`, and the server reads the client IP from Railway's proxy automatically (`TRUST_PROXY_HOPS`).
+   Only if you connect through the DB's *public* TCP proxy instead of the private URL: set `DATABASE_SSL=no-verify`.
+4. **Settings:** set the Healthcheck Path to `/health`, keep **1 replica** (the scheduler must not run twice),
+   and under Networking click **Generate Domain**.
+5. **Point the app at it:** `EXPO_PUBLIC_API_URL=https://<your-domain>.up.railway.app` (in `app/.env`, or as an EAS env var for builds).
+
+A fresh deploy is ready about 2–3 minutes after it starts, once the first ingest has filled the database. Follow it in the service logs.
+
+**Copy your local data instead:** this skips the first ingest and copies everything you already fetched (stations, prices, price history, EV chargers):
+
+```powershell
+# PostGIS service > Variables > DATABASE_PUBLIC_URL
+.\server\scripts\copy-db-to-railway.ps1 -TargetUrl "postgresql://postgres:<password>@<host>.proxy.rlwy.net:<port>/railway"
+```
+
+- **Requirements:** the local db container must be running. The script runs `pg_dump`/`psql` inside it, so no Postgres tools need to be installed.
+- **Schema:** missing migrations are applied first.
+- **Safety:** the target's data is replaced in a single transaction, so a failure leaves it untouched.
+- **Backup:** add `-OutFile gasradar-data.sql` to also keep the dump.
+
 ## Data
 
 | Source | What | Refresh |

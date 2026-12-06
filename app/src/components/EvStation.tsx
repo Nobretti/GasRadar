@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { connectorLabel, formatKw, speedColor } from '../lib/ev';
 import { formatAge, formatDistance } from '../lib/format';
 import { openDirections } from '../lib/navigate';
+import { GoIcon } from './Icons';
 import { useTheme } from '../theme';
 
 export function EvBadge({ kw, size }: { kw: number | null; size: number }) {
@@ -86,7 +87,7 @@ export function EvStationHero({
           onPress={() => openDirections(station.lat, station.lng, station.name)}
           style={({ pressed }) => [styles.go, { backgroundColor: t.primary, opacity: pressed ? 0.8 : 1 }]}
         >
-          <Text style={[styles.goText, { color: t.primaryText }]}>Ir</Text>
+          <GoIcon size={24} color={t.primaryText} />
         </Pressable>
       </View>
 
@@ -166,8 +167,7 @@ const styles = StyleSheet.create({
   bottom: { justifyContent: 'space-between' },
   big: { fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   meta: { fontSize: 13, marginTop: 2 },
-  go: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 14 },
-  goText: { fontSize: 18, fontWeight: '800' },
+  go: { paddingHorizontal: 26, paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   live: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   liveText: { fontSize: 12, fontWeight: '700' },

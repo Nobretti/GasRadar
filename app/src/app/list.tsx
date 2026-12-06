@@ -1,11 +1,12 @@
 import type { EvStationResult, StationResult } from '@gasradar/shared';
 import { estimateChargeMinutes, formatChargeTime } from '@gasradar/shared/chargeTime';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandBadge } from '../components/BrandBadge';
 import { EvBadge, LiveBadge } from '../components/EvStation';
+import { CheapestIcon, GoIcon } from '../components/Icons';
 import { DEFAULT_ORIGIN } from '../config';
 import { connectorLabel, formatKw } from '../lib/ev';
 import { formatAge, formatDistance, formatPrice, isStale } from '../lib/format';
@@ -174,7 +175,7 @@ function FuelCard({
       <View style={styles.tags}>
         <Tag text={`📍 ${formatDistance(s.distance_m)}`} />
         {isCheapest ? (
-          <Tag text="Mais barato" color={t.primary} strong />
+          <Tag icon={<CheapestIcon size={15} color="#FFFFFF" />} color={t.primary} strong />
         ) : diff != null ? (
           <Tag text={`+${perLitre(diff)}/L`} />
         ) : null}
@@ -236,7 +237,7 @@ function EvList({ stations, onShow, bottom }: { stations: EvStationResult[]; onS
             onChange={setSort}
           />
           <Text style={[styles.note, { color: t.muted }]}>
-            {`Estimativas para ${car.batteryKwh} kWh, ${car.fromPct}→${car.toPct}%. Ajuste o seu carro em Filtros.`}
+            {`Estimativas para ${car.batteryKwh} kWh, ${car.fromPct}→${car.toPct}%. Ajuste o seu carro nos filtros.`}
           </Text>
         </View>
       }
@@ -324,19 +325,32 @@ function Actions({ name, lat, lng, onShow }: { name: string; lat: number; lng: n
         accessibilityRole="button"
         accessibilityLabel={`Ir para ${name}`}
       >
-        <Text style={[styles.btnText, { color: t.primaryText }]}>Ir</Text>
+        <GoIcon size={20} color={t.primaryText} />
       </Pressable>
     </View>
   );
 }
 
-function Tag({ text, color, strong, warn }: { text: string; color?: string; strong?: boolean; warn?: boolean }) {
+function Tag({
+  text,
+  icon,
+  color,
+  strong,
+  warn,
+}: {
+  text?: string;
+  icon?: ReactNode;
+  color?: string;
+  strong?: boolean;
+  warn?: boolean;
+}) {
   const t = useTheme();
   const bg = warn ? '#FEF3C7' : strong && color ? color : t.surface;
   const fg = warn ? '#92400E' : strong ? '#FFFFFF' : color ?? t.muted;
   return (
     <View style={[styles.tag, { backgroundColor: bg }]}>
-      <Text style={[styles.tagText, { color: fg }]}>{text}</Text>
+      {icon}
+      {text != null && <Text style={[styles.tagText, { color: fg }]}>{text}</Text>}
     </View>
   );
 }
@@ -426,14 +440,14 @@ const styles = StyleSheet.create({
   price: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   fuel: { fontSize: 11, fontWeight: '600', marginTop: 1 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   tagText: { fontSize: 12, fontWeight: '600' },
   others: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   otherPill: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   otherFuel: { fontSize: 12, fontWeight: '600' },
   otherPrice: { fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: 8 },
-  btn: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 12 },
+  btn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: 12 },
   go: { flex: 0, paddingHorizontal: 32 },
   btnText: { fontSize: 15, fontWeight: '800' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },

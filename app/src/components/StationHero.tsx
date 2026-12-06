@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StationResult } from '@gasradar/shared';
 import { BrandBadge } from './BrandBadge';
+import { CheapestIcon, GoIcon } from './Icons';
 import { fuelLabel, fuelShort } from '../lib/fuels';
 import { formatAge, formatDistance, formatPrice, isStale } from '../lib/format';
 import { openDirections } from '../lib/navigate';
@@ -14,7 +15,7 @@ export function StationHero({ station, cheapest }: { station: StationResult; che
     <View style={styles.card}>
       {cheapest && (
         <View style={[styles.tag, { backgroundColor: t.primary }]}>
-          <Text style={[styles.tagText, { color: t.primaryText }]}>MAIS BARATO</Text>
+          <CheapestIcon size={18} color={t.primaryText} />
         </View>
       )}
       <View style={styles.row}>
@@ -42,7 +43,7 @@ export function StationHero({ station, cheapest }: { station: StationResult; che
           onPress={() => openDirections(station.lat, station.lng, station.name)}
           style={({ pressed }) => [styles.go, { backgroundColor: t.primary, opacity: pressed ? 0.8 : 1 }]}
         >
-          <Text style={[styles.goText, { color: t.primaryText }]}>Ir</Text>
+          <GoIcon size={24} color={t.primaryText} />
         </Pressable>
       </View>
       {station.prices.length > 1 && (
@@ -62,7 +63,6 @@ export function StationHero({ station, cheapest }: { station: StationResult; che
 const styles = StyleSheet.create({
   card: { gap: 12 },
   tag: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  tagText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   info: { flex: 1 },
   name: { fontSize: 17, fontWeight: '700' },
@@ -70,8 +70,7 @@ const styles = StyleSheet.create({
   bottom: { justifyContent: 'space-between' },
   price: { fontSize: 36, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   meta: { fontSize: 13, marginTop: 2 },
-  go: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 14 },
-  goText: { fontSize: 18, fontWeight: '800' },
+  go: { paddingHorizontal: 26, paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   others: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   otherPill: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   otherFuel: { fontSize: 12, fontWeight: '600' },

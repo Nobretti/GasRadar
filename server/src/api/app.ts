@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import compress from '@fastify/compress';
 import rateLimit from '@fastify/rate-limit';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { findCheapest, findNearbyChargers, getChargerStation, getMeta, getStation } from '../db/queries.js';
 import { pool } from '../db/pool.js';
 import { geocode } from './geocode.js';
@@ -64,7 +65,11 @@ const geocodeQuery = z.object({
 });
 
 export async function buildApp() {
-  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' } });
+  const app = Fastify({
+    logger: { level: process.env.LOG_LEVEL ?? 'info' },
+    // Trust only the nearest N proxies (a client can't spoof its IP with its own X-Forwarded-For).
+    trustProxy: config.trustProxyHops > 0 ? (_addr: string, hop: number) => hop < config.trustProxyHops : false,
+  });
   await app.register(cors, { origin: true });
   await app.register(compress);
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
@@ -73,11 +78,13 @@ export async function buildApp() {
     if (err instanceof z.ZodError) {
       return reply.status(400).send({ error: 'invalid_request', issues: err.issues });
     }
-    app.log.error(err);
+    // Client errors (e.g. 429 rate limit) are expected traffic, not server faults.
+    if ((err.statusCode ?? 500) >= 500) app.log.error(err);
     return reply.status(err.statusCode ?? 500).send({ error: err.statusCode === 429 ? 'rate_limited' : 'internal_error' });
   });
 
-  app.get('/health', async () => {
+  // Platform health checks (Railway, Docker) must never be rate limited.
+  app.get('/health', { config: { rateLimit: false } }, async () => {
     await pool.query('SELECT 1');
     return { ok: true };
   });
