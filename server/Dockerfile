@@ -1,14 +1,13 @@
-# Build from the repo root:  docker build -f server/Dockerfile .
-# Railway: set the service variable RAILWAY_DOCKERFILE_PATH=server/Dockerfile (root directory = repo root).
+# Self-contained: the build context is this server/ folder.
+#   Local:   docker build -t gasradar-server ./server      (docker compose does this)
+#   Railway: service Root Directory = server  (Railway then finds this Dockerfile by itself)
+# The server imports @gasradar/shared only with `import type` (erased at runtime), so shared/ is
+# not needed in the image. Keep it that way: a runtime import from shared would fail at startup.
 FROM node:24-alpine
-WORKDIR /repo
-COPY shared ./shared
-COPY server/package.json ./server/
-WORKDIR /repo/server
-# @gasradar/shared is types-only (erased at runtime), so it is not installed here.
+WORKDIR /app
+COPY package.json ./
 RUN npm pkg delete "dependencies.@gasradar/shared" && npm install --omit=dev --no-audit --no-fund
-COPY server/src ./src
-# No tsconfig.json: it is only for type-checking in development; tsx runs the sources without it.
+COPY src ./src
 ENV NODE_ENV=production
 # Railway injects PORT; 3100 is the local default.
 ENV PORT=3100

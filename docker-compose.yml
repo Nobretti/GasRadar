@@ -12,9 +12,7 @@ services:
       interval: 5s
       retries: 10
   server:
-    build:
-      context: .
-      dockerfile: server/Dockerfile
+    build: ./server
     environment:
       DATABASE_URL: postgres://gasradar:gasradar@db:5432/gasradar
       PORT: "3100"

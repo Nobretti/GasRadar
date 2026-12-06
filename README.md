@@ -52,13 +52,12 @@ Whole backend in Docker (API + nightly/3×-daily ingestion cron): `docker compos
 
 1. **Database:** in a Railway project, add **PostGIS** from the template gallery (search "PostGIS").
    The plain Postgres template has no PostGIS, and the API would refuse to start.
-2. **API service:** add a service from this GitHub repo. Leave **Root Directory** empty (repo root),
-   because the Dockerfile needs `shared/` too.
+2. **API service:** add a service from this GitHub repo. In **Settings**, set **Root Directory** to `server`.
+   Railway then builds `server/Dockerfile` by itself; the image needs nothing outside `server/`.
 3. **API variables:**
 
    | Variable | Value |
    |---|---|
-   | `RAILWAY_DOCKERFILE_PATH` | `server/Dockerfile` |
    | `DATABASE_URL` | reference the database's private URL: `${{PostGIS.DATABASE_URL}}` (use your DB service's name) |
    | `RUN_SCHEDULER` | `true` (ingestion crons; the first full ingest runs at boot while the DB is empty) |
    | `OCM_API_KEY` | your Open Charge Map key (electric mode) |
