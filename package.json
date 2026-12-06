@@ -1,0 +1,24 @@
+{
+  "name": "gasradar",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "server",
+    "app"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "server:dev": "npm run dev -w server",
+    "ingest": "npm run ingest:all -w server",
+    "app": "npm run start -w app",
+    "test": "npm test -w server",
+    "web": "npm run web -w app"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: gasradar
+      POSTGRES_PASSWORD: gasradar
+      POSTGRES_DB: gasradar
+    ports: ["${DB_PORT:-5440}:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gasradar"]
+      interval: 5s
+      retries: 10
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      DATABASE_URL: postgres://gasradar:gasradar@db:5432/gasradar
+      PORT: "3100"
+      RUN_SCHEDULER: "true"
+    ports: ["3100:3100"]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  dbdata:

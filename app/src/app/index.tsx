@@ -1,0 +1,335 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { EvStationResult, StationResult } from '@gasradar/shared';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { api } from '../api/client';
+import { BrandDropdown } from '../components/BrandDropdown';
+import { ConnectorDropdown, PowerDropdown } from '../components/EvDropdowns';
+import { EvStationHero, EvStationRow } from '../components/EvStation';
+import { FuelDropdown } from '../components/FuelDropdown';
+import { ModeToggle } from '../components/ModeToggle';
+import { SearchBar } from '../components/SearchBar';
+import { StationHero } from '../components/StationHero';
+import { StationMap } from '../components/StationMap';
+import type { MapPoint, StationMapHandle } from '../components/StationMap.types';
+import { StationRow } from '../components/StationRow';
+import { DEFAULT_ORIGIN } from '../config';
+import { brandColor } from '../lib/brands';
+import { formatKw, speedColor } from '../lib/ev';
+import { formatPrice } from '../lib/format';
+import { useUserLocation } from '../lib/useUserLocation';
+import { usePrefs } from '../state/prefs';
+import { useTheme } from '../theme';
+
+type Origin = { kind: 'gps' } | { kind: 'search'; lat: number; lng: number; label: string };
+
+// Stable empty lists, so memoised values don't recompute while a query has no data.
+const NO_FUEL: StationResult[] = [];
+const NO_EV: EvStationResult[] = [];
+
+const PANEL_HEIGHT = 330;
+const SIDEBAR_WIDTH = 400;
+const WIDE_BREAKPOINT = 768;
+
+export default function NearbyScreen() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const prefs = usePrefs();
+  const loc = useUserLocation();
+  const map = useRef<StationMapHandle>(null);
+  const { width } = useWindowDimensions();
+  // Desktop / tablet landscape: results in a left sidebar instead of a bottom panel.
+  const wide = width >= WIDE_BREAKPOINT;
+  const mapPadding = wide
+    ? { top: 0, right: 0, bottom: 0, left: SIDEBAR_WIDTH + 24 }
+    : { top: insets.top + 130, right: 0, bottom: PANEL_HEIGHT, left: 0 };
+  const [origin, setOrigin] = useState<Origin>({ kind: 'gps' });
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  const center =
+    origin.kind === 'search' ? { lat: origin.lat, lng: origin.lng } : loc.coords ?? (loc.status === 'loading' ? null : DEFAULT_ORIGIN);
+
+  const ev = prefs.mode === 'ev';
+  const lat4 = center?.lat.toFixed(4);
+  const lng4 = center?.lng.toFixed(4);
+
+  const fuelQuery = useQuery({
+    queryKey: ['cheapest', lat4, lng4, prefs.fuels, prefs.radiusKm, prefs.brands],
+    queryFn: ({ signal }) =>
+      api.cheapest({ lat: center!.lat, lng: center!.lng, fuels: prefs.fuels, radiusKm: prefs.radiusKm, brands: prefs.brands }, signal),
+    enabled: prefs.ready && center != null && !ev,
+    placeholderData: keepPreviousData,
+  });
+
+  const evQuery = useQuery({
+    queryKey: ['ev', lat4, lng4, prefs.radiusKm, prefs.ev.connectors, prefs.ev.minKw],
+    queryFn: ({ signal }) =>
+      api.evNearby(
+        { lat: center!.lat, lng: center!.lng, radiusKm: prefs.radiusKm, connectors: prefs.ev.connectors, minKw: prefs.ev.minKw },
+        signal,
+      ),
+    enabled: prefs.ready && center != null && ev,
+    placeholderData: keepPreviousData,
+  });
+
+  const query = ev ? evQuery : fuelQuery;
+  const fuelStations = fuelQuery.data?.stations ?? NO_FUEL;
+  const evStations = evQuery.data?.stations ?? NO_EV;
+  // Fuel: ranked by price (first = cheapest). EV: ranked by distance (first = nearest).
+  const items: { id: number; lat: number; lng: number }[] = ev ? evStations : fuelStations;
+  const bestId = items[0]?.id ?? null;
+  const selectedItemId = items.find((s) => s.id === selectedId)?.id ?? bestId;
+  const selectedFuel: StationResult | undefined = ev ? undefined : fuelStations.find((s) => s.id === selectedItemId);
+  const selectedEv = ev ? evStations.find((s) => s.id === selectedItemId) : undefined;
+
+  const points: MapPoint[] = useMemo(
+    () =>
+      ev
+        ? evStations.map((s) => ({
+            id: s.id,
+            lat: s.lat,
+            lng: s.lng,
+            label: s.max_power_kw != null ? formatKw(s.max_power_kw) : '⚡',
+            dotColor: speedColor(s.max_power_kw),
+            title: s.name,
+          }))
+        : fuelStations.map((s) => ({
+            id: s.id,
+            lat: s.lat,
+            lng: s.lng,
+            label: formatPrice(s.price).replace(' €', ''),
+            dotColor: brandColor(s.brand),
+            title: s.name,
+          })),
+    [ev, evStations, fuelStations],
+  );
+
+  // New results: select the best again and frame origin + best options.
+  const activeData = ev ? evQuery.data : fuelQuery.data;
+  useEffect(() => {
+    setSelectedId(null);
+    if (!center || !activeData) return;
+    map.current?.fitTo([center, ...activeData.stations.slice(0, 6)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeData]);
+
+  const focusStation = (id: number) => {
+    setSelectedId(id);
+    const s = items.find((x) => x.id === id);
+    if (s) map.current?.focus(s);
+  };
+
+  const restFuel = useMemo(() => fuelStations.filter((s) => s.id !== selectedItemId), [fuelStations, selectedItemId]);
+  const restEv = useMemo(() => evStations.filter((s) => s.id !== selectedItemId), [evStations, selectedItemId]);
+  const hasSelection = ev ? selectedEv != null : selectedFuel != null;
+
+  const locationBanner =
+    (loc.status === 'denied' || loc.status === 'error') && origin.kind === 'gps' ? (
+      <View style={[styles.banner, { backgroundColor: wide ? t.surface : t.bg }, wide && styles.bannerInPanel]}>
+        <Text style={{ color: t.text, fontSize: 13 }}>
+          {loc.status === 'denied' ? 'Localização desativada' : 'Localização indisponível'} — a mostrar Lisboa. Pesquise uma
+          morada ou ative a localização.
+        </Text>
+      </View>
+    ) : null;
+
+  return (
+    <View style={[styles.flex, { backgroundColor: t.bg }]}>
+      <StationMap
+        ref={map}
+        initialCenter={center ?? DEFAULT_ORIGIN}
+        userLocation={loc.coords}
+        searchPin={origin.kind === 'search' ? origin : null}
+        points={points}
+        bestId={bestId}
+        selectedId={selectedItemId}
+        onSelect={focusStation}
+        padding={mapPadding}
+      />
+
+      {/* Top: search + filters */}
+      <View style={[styles.top, { paddingTop: insets.top + 8 }, wide && styles.topWide]} pointerEvents="box-none">
+        <SearchBar
+          near={loc.coords}
+          activeLabel={origin.kind === 'search' ? origin.label : null}
+          onSelect={(r) => setOrigin({ kind: 'search', lat: r.lat, lng: r.lng, label: r.label })}
+          onClear={() => setOrigin({ kind: 'gps' })}
+          right={
+            <Pressable hitSlop={8} onPress={() => router.push('/filters')} accessibilityLabel="Filtros">
+              <View style={[styles.filterBtn, { backgroundColor: t.surface }]}>
+                <Text style={{ color: t.text, fontWeight: '700' }}>Filtros</Text>
+              </View>
+            </Pressable>
+          }
+        />
+        <View style={styles.chips}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dropdowns}>
+            <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />
+            {ev ? (
+              <>
+                <ConnectorDropdown value={prefs.ev.connectors} onChange={(connectors) => prefs.updateEv({ connectors })} />
+                <PowerDropdown value={prefs.ev.minKw} onChange={(minKw) => prefs.updateEv({ minKw })} />
+              </>
+            ) : (
+              <>
+                <FuelDropdown value={prefs.fuels} onChange={(fuels) => prefs.update({ fuels })} />
+                <BrandDropdown value={prefs.brands} onChange={(brands) => prefs.update({ brands })} />
+              </>
+            )}
+          </ScrollView>
+        </View>
+        {!wide && locationBanner}
+      </View>
+
+      {/* Locate-me */}
+      <Pressable
+        accessibilityLabel="A minha localização"
+        onPress={async () => {
+          setOrigin({ kind: 'gps' });
+          await loc.locate();
+        }}
+        style={[styles.locate, { bottom: wide ? 24 : PANEL_HEIGHT + 16, backgroundColor: t.bg, shadowColor: t.shadow }]}
+      >
+        <Text style={{ fontSize: 20, color: origin.kind === 'gps' && loc.status === 'ok' ? '#2563EB' : t.text }}>➤</Text>
+      </Pressable>
+
+      {/* Bottom panel */}
+      <View
+        style={[
+          styles.panel,
+          wide
+            ? [styles.sidebar, { top: insets.top + 150 }]
+            : { height: PANEL_HEIGHT + insets.bottom, paddingBottom: insets.bottom },
+          { backgroundColor: t.bg, shadowColor: t.shadow },
+        ]}
+      >
+        {wide && locationBanner}
+        {query.isPending && center == null ? (
+          <Centered text="A obter a sua localização…" spinner />
+        ) : query.isPending ? (
+          <Centered text={ev ? 'A procurar postos de carregamento…' : 'A procurar postos…'} spinner />
+        ) : query.isError ? (
+          <Centered text={ev ? 'Não foi possível carregar os postos de carregamento.' : 'Não foi possível carregar os preços.'}>
+            <Pressable onPress={() => query.refetch()} style={[styles.retry, { backgroundColor: t.chipActive }]}>
+              <Text style={{ color: t.chipActiveText, fontWeight: '700' }}>Tentar novamente</Text>
+            </Pressable>
+          </Centered>
+        ) : !hasSelection ? (
+          <Centered
+            text={
+              ev
+                ? prefs.ev.connectors.length || prefs.ev.minKw
+                  ? 'Nenhum posto de carregamento com estas fichas ou potência por perto.'
+                  : 'Nenhum posto de carregamento encontrado por perto.'
+                : prefs.brands.length
+                  ? 'Nenhum posto das marcas escolhidas com este combustível por perto.'
+                  : 'Sem preços disponíveis nesta zona. A DGEG publica preços apenas para Portugal continental.'
+            }
+          />
+        ) : (
+          <>
+            {query.isFetching && <ActivityIndicator style={styles.refreshing} size="small" color={t.muted} />}
+            {selectedEv ? (
+              <EvStationHero
+                station={selectedEv}
+                nearest={selectedEv.id === bestId}
+                car={prefs.ev.car}
+                allowed={prefs.ev.connectors}
+              />
+            ) : selectedFuel ? (
+              <StationHero station={selectedFuel} cheapest={selectedFuel.id === bestId} />
+            ) : null}
+            {activeData?.widened && (
+              <Text style={[styles.note, { color: t.muted }]}>
+                Nada a {prefs.radiusKm} km — a mostrar num raio de {activeData.radius_km} km.
+              </Text>
+            )}
+            <View style={[styles.divider, { backgroundColor: t.border }]} />
+            {ev ? (
+              <FlatList
+                data={restEv}
+                keyExtractor={(s) => String(s.id)}
+                renderItem={({ item }) => (
+                  <EvStationRow
+                    station={item}
+                    car={prefs.ev.car}
+                    allowed={prefs.ev.connectors}
+                    onPress={() => focusStation(item.id)}
+                  />
+                )}
+                showsVerticalScrollIndicator={false}
+              />
+            ) : (
+              <FlatList
+                data={restFuel}
+                keyExtractor={(s) => String(s.id)}
+                renderItem={({ item }) => (
+                  <StationRow station={item} showFuel={prefs.fuels.length > 1} onPress={() => focusStation(item.id)} />
+                )}
+                showsVerticalScrollIndicator={false}
+              />
+            )}
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function Centered({ text, spinner, children }: { text: string; spinner?: boolean; children?: React.ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={styles.centered}>
+      {spinner && <ActivityIndicator color={t.muted} />}
+      <Text style={[styles.centeredText, { color: t.muted }]}>{text}</Text>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  top: { position: 'absolute', left: 12, right: 12, top: 0, gap: 8, zIndex: 1000 },
+  topWide: { left: 16, right: undefined, width: SIDEBAR_WIDTH },
+  chips: { marginHorizontal: -12, paddingHorizontal: 12 },
+  dropdowns: { gap: 8, paddingVertical: 4, paddingHorizontal: 2 },
+  filterBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  banner: { borderRadius: 12, padding: 10 },
+  bannerInPanel: { marginBottom: 12 },
+  locate: {
+    position: 'absolute',
+    right: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 5,
+  },
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 12,
+  },
+  sidebar: { left: 16, bottom: 16, width: SIDEBAR_WIDTH, right: undefined, borderRadius: 24, paddingBottom: 12 },
+  refreshing: { position: 'absolute', right: 18, top: 18 },
+  note: { fontSize: 12, marginTop: 6 },
+  divider: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
+  centeredText: { fontSize: 15, textAlign: 'center' },
+  retry: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
+});

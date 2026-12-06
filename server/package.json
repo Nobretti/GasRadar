@@ -1,0 +1,38 @@
+{
+  "name": "@gasradar/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "migrate": "tsx src/db/migrate.ts",
+    "ingest:dgeg": "tsx src/ingest/run.ts dgeg",
+    "ingest:osm": "tsx src/ingest/run.ts osm",
+    "ingest:ev": "tsx src/ingest/run.ts ev",
+    "ingest:ev-status": "tsx src/ingest/run.ts ev-status",
+    "ingest:all": "tsx src/ingest/run.ts all",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/compress": "^9.3.1",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.8",
+    "lru-cache": "^11.5.4",
+    "node-cron": "^4.6.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7",
+    "@gasradar/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/node-cron": "^3.0.11",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}
