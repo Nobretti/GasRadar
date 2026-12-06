@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local Android release builds (scripts/build-android.ps1)
+/dist-android

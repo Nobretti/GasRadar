@@ -31,6 +31,30 @@ The app finds the API at `http://<your-PC-LAN-IP>:3100` automatically in develop
 On Windows, allow Node through the firewall for private networks, or the phone can't reach it.
 For builds set `EXPO_PUBLIC_API_URL=https://your-api.example.com`.
 
+### Android builds (APK / AAB)
+
+Builds run on EAS (Expo's cloud). Local builds on Windows fail on the 260-char path limit in the native C++ steps.
+
+Size settings in `app.json > expo-build-properties`:
+- arm64 only
+- R8 minify and resource shrinking
+- compressed JS bundle and native libraries
+
+```bash
+cd app
+npx eas-cli@latest login               # once (free Expo account)
+npx eas-cli@latest init                # once: links the project
+npm run android:apk                    # installable APK (profile "apk")
+npm run android:aab                    # Play Store bundle (profile "production")
+```
+
+**Environment variable:** EAS doesn't upload `app/.env`, so set `EXPO_PUBLIC_API_URL` as an EAS environment variable for `preview` and `production`.
+
+**Maps need no API key.**
+- **Android:** Leaflet + OpenStreetMap in a WebView (`StationMap.android.tsx`). `react-native.config.js` keeps `react-native-maps` and the Google Maps SDK out of the Android build.
+- **iOS:** native Apple Maps.
+- **Web:** Leaflet.
+
 ### Branding
 
 The logo sources are in `app/assets/brand/*.svg`. The PNGs in `app/assets/` (app icon, Android adaptive layers, splash, favicon, `logo.png`) are rendered from them.

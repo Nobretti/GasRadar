@@ -1,4 +1,5 @@
-// Native map (iOS/Android): react-native-maps. The web version is StationMap.web.tsx.
+// iOS map: react-native-maps with Apple Maps (no API key). Android uses StationMap.android.tsx
+// (Leaflet in a WebView, so no Google Maps key); the web uses StationMap.web.tsx.
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';

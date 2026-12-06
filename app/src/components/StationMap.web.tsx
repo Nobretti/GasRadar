@@ -3,32 +3,14 @@ import './leaflet.css';
 import L from 'leaflet';
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { CircleMarker, MapContainer, Marker, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { OSM_ATTRIBUTION, OSM_TILES, SEARCH_PIN_HTML, pillHtml } from './mapPill';
 import type { MapPoint, StationMapHandle, StationMapProps } from './StationMap.types';
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// iconSize 0: the HTML positions itself (bottom-centre on the coordinate).
+const pillIcon = (p: MapPoint, best: boolean, selected: boolean) =>
+  L.divIcon({ html: pillHtml(p, best, selected), className: '', iconSize: [0, 0] });
 
-function pillIcon(p: MapPoint, best: boolean, selected: boolean): L.DivIcon {
-  const bg = best ? '#16A34A' : selected ? '#111827' : '#FFFFFF';
-  const fg = best || selected ? '#FFFFFF' : '#111827';
-  const border = selected ? '#16A34A' : 'rgba(0,0,0,0.15)';
-  const price = escapeHtml(p.label);
-  const html = `
-    <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
-      <div style="display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:14px;background:${bg};border:1px solid ${border};box-shadow:0 2px 6px rgba(0,0,0,.18);white-space:nowrap;cursor:pointer">
-        <span style="width:8px;height:8px;border-radius:4px;background:${p.dotColor}"></span>
-        <span style="font-weight:800;font-size:13px;color:${fg};font-variant-numeric:tabular-nums">${price}</span>
-      </div>
-      <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${bg};margin-top:-1px"></div>
-    </div>`;
-  // iconSize 0: the HTML positions itself (bottom-centre on the coordinate).
-  return L.divIcon({ html, className: '', iconSize: [0, 0] });
-}
-
-const searchIcon = L.divIcon({
-  className: '',
-  iconSize: [0, 0],
-  html: '<div style="transform:translate(-50%,-100%);font-size:30px;line-height:30px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))">📍</div>',
-});
+const searchIcon = L.divIcon({ className: '', iconSize: [0, 0], html: SEARCH_PIN_HTML });
 
 /** Exposes the Leaflet map instance to the parent component. */
 function MapBridge({ onReady }: { onReady: (m: L.Map) => void }) {
@@ -68,11 +50,7 @@ export const StationMap = forwardRef<StationMapHandle, StationMapProps>(function
       style={{ position: 'absolute', inset: 0, zIndex: 0 }}
     >
       <MapBridge onReady={setMap} />
-      <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        maxZoom={19}
-      />
+      <TileLayer url={OSM_TILES} attribution={OSM_ATTRIBUTION} maxZoom={19} />
       {userLocation && (
         <CircleMarker
           center={[userLocation.lat, userLocation.lng]}

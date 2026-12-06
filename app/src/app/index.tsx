@@ -145,8 +145,11 @@ export default function NearbyScreen() {
     (loc.status === 'denied' || loc.status === 'error') && origin.kind === 'gps' ? (
       <View style={[styles.banner, { backgroundColor: wide ? t.surface : t.bg }, wide && styles.bannerInPanel]}>
         <Text style={{ color: t.text, fontSize: 13 }}>
-          {loc.status === 'denied' ? 'Localização desativada' : 'Localização indisponível'} — a mostrar Lisboa. Pesquise uma
-          morada ou ative a localização.
+          {loc.status === 'denied'
+            ? 'Localização desativada — a mostrar Lisboa. Pesquise uma morada ou permita a localização.'
+            : loc.coords
+              ? 'GPS desligado — a mostrar a última posição conhecida. Ligue a localização para atualizar.'
+              : 'Localização indisponível — a mostrar Lisboa. Pesquise uma morada ou ligue a localização.'}
         </Text>
       </View>
     ) : null;
@@ -172,21 +175,6 @@ export default function NearbyScreen() {
           activeLabel={origin.kind === 'search' ? origin.label : null}
           onSelect={(r) => setOrigin({ kind: 'search', lat: r.lat, lng: r.lng, label: r.label })}
           onClear={() => setOrigin({ kind: 'gps' })}
-          right={
-            <View style={styles.searchRight}>
-              {/* Phone: the search bar fills the top, so the mode toggle sits at its right end. */}
-              {!wide && <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} flat />}
-              <Pressable
-                hitSlop={8}
-                onPress={() => router.push('/filters')}
-                accessibilityRole="button"
-                accessibilityLabel="Filtros"
-                style={({ pressed }) => [styles.filterBtn, { backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 }]}
-              >
-                <Ionicons name="options-outline" size={22} color={t.text} />
-              </Pressable>
-            </View>
-          }
         />
         <View style={styles.chips}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dropdowns}>
@@ -206,24 +194,33 @@ export default function NearbyScreen() {
         {!wide && locationBanner}
       </View>
 
-      {/* Desktop: mode toggle in the top-right corner of the map. */}
-      {wide && (
-        <View style={[styles.modeCorner, { top: insets.top + 12 }]}>
-          <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />
-        </View>
-      )}
-
-      {/* Locate-me */}
-      <Pressable
-        accessibilityLabel="A minha localização"
-        onPress={async () => {
-          setOrigin({ kind: 'gps' });
-          await loc.locate();
-        }}
-        style={[styles.locate, { bottom: wide ? 24 : PANEL_HEIGHT + 16, backgroundColor: t.bg, shadowColor: t.shadow }]}
-      >
-        <Text style={{ fontSize: 20, color: origin.kind === 'gps' && loc.status === 'ok' ? '#2563EB' : t.text }}>➤</Text>
-      </Pressable>
+      {/* Map controls, bottom right above the panel: mode toggle, filters, locate-me. */}
+      <View style={[styles.controls, { bottom: wide ? 24 : PANEL_HEIGHT + 16 }]} pointerEvents="box-none">
+        <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />
+        <Pressable
+          onPress={() => router.push('/filters')}
+          accessibilityRole="button"
+          accessibilityLabel="Filtros"
+          style={({ pressed }) => [styles.fab, { backgroundColor: t.bg, shadowColor: t.shadow, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Ionicons name="options-outline" size={22} color={t.text} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="A minha localização"
+          onPress={async () => {
+            setOrigin({ kind: 'gps' });
+            await loc.locate();
+          }}
+          style={({ pressed }) => [styles.fab, { backgroundColor: t.bg, shadowColor: t.shadow, opacity: pressed ? 0.7 : 1 }]}
+        >
+          {loc.status === 'loading' && origin.kind === 'gps' ? (
+            <ActivityIndicator size="small" color="#2563EB" />
+          ) : (
+            <Text style={{ fontSize: 20, color: origin.kind === 'gps' && loc.status === 'ok' ? '#2563EB' : t.text }}>➤</Text>
+          )}
+        </Pressable>
+      </View>
 
       {/* Bottom panel */}
       <View
@@ -285,9 +282,6 @@ export default function NearbyScreen() {
                 hitSlop={6}
                 style={({ pressed }) => [styles.listLink, { opacity: pressed ? 0.6 : 1 }]}
               >
-                <Text style={[styles.listCount, { color: t.muted }]}>
-                  {items.length} {ev ? (items.length === 1 ? 'posto de carregamento' : 'postos de carregamento') : items.length === 1 ? 'posto' : 'postos'}
-                </Text>
                 <Text style={[styles.listLinkText, { color: t.primary }]}>Ver lista ›</Text>
               </Pressable>
             )}
@@ -339,17 +333,12 @@ const styles = StyleSheet.create({
   topWide: { left: 16, right: undefined, width: SIDEBAR_WIDTH },
   chips: { marginHorizontal: -12, paddingHorizontal: 12 },
   dropdowns: { gap: 8, paddingVertical: 4, paddingHorizontal: 2 },
-  filterBtn: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  searchRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  listLink: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 4 },
-  listCount: { fontSize: 12, fontWeight: '600' },
+  listLink: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 4 },
   listLinkText: { fontSize: 14, fontWeight: '700' },
-  modeCorner: { position: 'absolute', right: 16, zIndex: 1000 },
   banner: { borderRadius: 12, padding: 10 },
   bannerInPanel: { marginBottom: 12 },
-  locate: {
-    position: 'absolute',
-    right: 16,
+  controls: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  fab: {
     width: 48,
     height: 48,
     borderRadius: 24,
