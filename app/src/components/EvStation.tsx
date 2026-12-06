@@ -6,7 +6,7 @@ import { formatAge, formatDistance } from '../lib/format';
 import { openDirections } from '../lib/navigate';
 import { useTheme } from '../theme';
 
-function EvBadge({ kw, size }: { kw: number | null; size: number }) {
+export function EvBadge({ kw, size }: { kw: number | null; size: number }) {
   return (
     <View style={[styles.badge, { width: size, height: size, borderRadius: size / 2, backgroundColor: speedColor(kw) }]}>
       <Text style={{ fontSize: size * 0.45, color: '#fff' }}>⚡</Text>
@@ -15,7 +15,7 @@ function EvBadge({ kw, size }: { kw: number | null; size: number }) {
 }
 
 /** "3 de 4 livres", shown only when a live-status provider has fresh data. */
-function LiveBadge({ live, compact }: { live: EvLiveStatus; compact?: boolean }) {
+export function LiveBadge({ live, compact }: { live: EvLiveStatus; compact?: boolean }) {
   const free = live.available > 0;
   const bg = free ? '#DCFCE7' : '#FEF3C7';
   const fg = free ? '#166534' : '#92400E';
@@ -141,8 +141,9 @@ export function EvStationRow({
           {station.name}
         </Text>
         <Text style={[styles.rowSub, { color: t.muted }]} numberOfLines={1}>
-          {formatDistance(station.distance_m)} · {formatKw(station.max_power_kw)}
-          {station.operator ? ` · ${station.operator}` : ''}
+          {[formatDistance(station.distance_m), station.max_power_kw != null ? formatKw(station.max_power_kw) : null, station.operator]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
       </View>
       <View style={styles.right}>

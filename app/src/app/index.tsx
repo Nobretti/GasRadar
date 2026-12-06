@@ -1,10 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { EvStationResult, StationResult } from '@gasradar/shared';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '../api/client';
 import { BrandDropdown } from '../components/BrandDropdown';
 import { ConnectorDropdown, PowerDropdown } from '../components/EvDropdowns';
 import { EvStationHero, EvStationRow } from '../components/EvStation';
@@ -19,6 +17,7 @@ import { DEFAULT_ORIGIN } from '../config';
 import { brandColor } from '../lib/brands';
 import { formatKw, speedColor } from '../lib/ev';
 import { formatPrice } from '../lib/format';
+import { takePendingFocus, useEvStations, useFuelStations } from '../lib/stationQueries';
 import { useUserLocation } from '../lib/useUserLocation';
 import { usePrefs } from '../state/prefs';
 import { useTheme } from '../theme';
@@ -52,27 +51,8 @@ export default function NearbyScreen() {
     origin.kind === 'search' ? { lat: origin.lat, lng: origin.lng } : loc.coords ?? (loc.status === 'loading' ? null : DEFAULT_ORIGIN);
 
   const ev = prefs.mode === 'ev';
-  const lat4 = center?.lat.toFixed(4);
-  const lng4 = center?.lng.toFixed(4);
-
-  const fuelQuery = useQuery({
-    queryKey: ['cheapest', lat4, lng4, prefs.fuels, prefs.radiusKm, prefs.brands],
-    queryFn: ({ signal }) =>
-      api.cheapest({ lat: center!.lat, lng: center!.lng, fuels: prefs.fuels, radiusKm: prefs.radiusKm, brands: prefs.brands }, signal),
-    enabled: prefs.ready && center != null && !ev,
-    placeholderData: keepPreviousData,
-  });
-
-  const evQuery = useQuery({
-    queryKey: ['ev', lat4, lng4, prefs.radiusKm, prefs.ev.connectors, prefs.ev.minKw],
-    queryFn: ({ signal }) =>
-      api.evNearby(
-        { lat: center!.lat, lng: center!.lng, radiusKm: prefs.radiusKm, connectors: prefs.ev.connectors, minKw: prefs.ev.minKw },
-        signal,
-      ),
-    enabled: prefs.ready && center != null && ev,
-    placeholderData: keepPreviousData,
-  });
+  const fuelQuery = useFuelStations(center, !ev);
+  const evQuery = useEvStations(center, ev);
 
   const query = ev ? evQuery : fuelQuery;
   const fuelStations = fuelQuery.data?.stations ?? NO_FUEL;
@@ -121,6 +101,25 @@ export default function NearbyScreen() {
     if (s) map.current?.focus(s);
   };
 
+  // Back from the list screen with a station picked: show it on the map.
+  useFocusEffect(
+    useCallback(() => {
+      const id = takePendingFocus();
+      if (id == null) return;
+      setSelectedId(id);
+      const s = items.find((x) => x.id === id);
+      if (s) map.current?.focus(s);
+    }, [items]),
+  );
+
+  const openList = () => {
+    if (!center) return;
+    router.push({
+      pathname: '/list',
+      params: { lat: String(center.lat), lng: String(center.lng), label: origin.kind === 'search' ? origin.label : '' },
+    });
+  };
+
   const restFuel = useMemo(() => fuelStations.filter((s) => s.id !== selectedItemId), [fuelStations, selectedItemId]);
   const restEv = useMemo(() => evStations.filter((s) => s.id !== selectedItemId), [evStations, selectedItemId]);
   const hasSelection = ev ? selectedEv != null : selectedFuel != null;
@@ -157,16 +156,19 @@ export default function NearbyScreen() {
           onSelect={(r) => setOrigin({ kind: 'search', lat: r.lat, lng: r.lng, label: r.label })}
           onClear={() => setOrigin({ kind: 'gps' })}
           right={
-            <Pressable hitSlop={8} onPress={() => router.push('/filters')} accessibilityLabel="Filtros">
-              <View style={[styles.filterBtn, { backgroundColor: t.surface }]}>
-                <Text style={{ color: t.text, fontWeight: '700' }}>Filtros</Text>
-              </View>
-            </Pressable>
+            <View style={styles.searchRight}>
+              {/* Phone: the search bar fills the top, so the mode toggle sits at its right end. */}
+              {!wide && <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} flat />}
+              <Pressable hitSlop={8} onPress={() => router.push('/filters')} accessibilityLabel="Filtros">
+                <View style={[styles.filterBtn, { backgroundColor: t.surface }]}>
+                  <Text style={{ color: t.text, fontWeight: '700' }}>Filtros</Text>
+                </View>
+              </Pressable>
+            </View>
           }
         />
         <View style={styles.chips}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dropdowns}>
-            <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />
             {ev ? (
               <>
                 <ConnectorDropdown value={prefs.ev.connectors} onChange={(connectors) => prefs.updateEv({ connectors })} />
@@ -182,6 +184,13 @@ export default function NearbyScreen() {
         </View>
         {!wide && locationBanner}
       </View>
+
+      {/* Desktop: mode toggle in the top-right corner of the map. */}
+      {wide && (
+        <View style={[styles.modeCorner, { top: insets.top + 12 }]}>
+          <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />
+        </View>
+      )}
 
       {/* Locate-me */}
       <Pressable
@@ -247,6 +256,20 @@ export default function NearbyScreen() {
               </Text>
             )}
             <View style={[styles.divider, { backgroundColor: t.border }]} />
+            {!wide && (
+              <Pressable
+                onPress={openList}
+                accessibilityRole="link"
+                accessibilityLabel="Ver lista completa"
+                hitSlop={6}
+                style={({ pressed }) => [styles.listLink, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.listCount, { color: t.muted }]}>
+                  {items.length} {ev ? (items.length === 1 ? 'posto de carregamento' : 'postos de carregamento') : items.length === 1 ? 'posto' : 'postos'}
+                </Text>
+                <Text style={[styles.listLinkText, { color: t.primary }]}>Ver lista ›</Text>
+              </Pressable>
+            )}
             {ev ? (
               <FlatList
                 data={restEv}
@@ -296,6 +319,11 @@ const styles = StyleSheet.create({
   chips: { marginHorizontal: -12, paddingHorizontal: 12 },
   dropdowns: { gap: 8, paddingVertical: 4, paddingHorizontal: 2 },
   filterBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  searchRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  listLink: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 4 },
+  listCount: { fontSize: 12, fontWeight: '600' },
+  listLinkText: { fontSize: 14, fontWeight: '700' },
+  modeCorner: { position: 'absolute', right: 16, zIndex: 1000 },
   banner: { borderRadius: 12, padding: 10 },
   bannerInPanel: { marginBottom: 12 },
   locate: {

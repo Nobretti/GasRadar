@@ -14,11 +14,11 @@ export function connectorLabel(code: ConnectorCode): string {
 }
 
 /** Minimum-power filter options (0 = any). */
-export const POWER_OPTIONS: { kw: number; label: string }[] = [
-  { kw: 0, label: 'Qualquer potência' },
-  { kw: 22, label: '22 kW ou mais' },
-  { kw: 50, label: '50 kW ou mais' },
-  { kw: 150, label: '150 kW ou mais' },
+export const POWER_OPTIONS: { kw: number; label: string; short: string }[] = [
+  { kw: 0, label: 'Qualquer potência', short: 'Potência' },
+  { kw: 22, label: '22 kW ou mais', short: '22+ kW' },
+  { kw: 50, label: '50 kW ou mais', short: '50+ kW' },
+  { kw: 150, label: '150 kW ou mais', short: '150+ kW' },
 ];
 
 export function formatKw(kw: number | null): string {

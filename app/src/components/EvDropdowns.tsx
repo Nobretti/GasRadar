@@ -8,7 +8,7 @@ export function ConnectorDropdown({ value, onChange }: { value: ConnectorCode[];
     onChange(value.includes(code) ? value.filter((c) => c !== code) : [...value, code]);
   const summary =
     value.length === 0
-      ? 'Todas as fichas'
+      ? 'Fichas'
       : value.length <= 2
         ? value.map(connectorLabel).join(', ')
         : `${connectorLabel(value[0])} +${value.length - 1}`;
@@ -39,7 +39,7 @@ export function ConnectorDropdown({ value, onChange }: { value: ConnectorCode[];
 export function PowerDropdown({ value, onChange }: { value: number; onChange: (kw: number) => void }) {
   const current = POWER_OPTIONS.find((o) => o.kw === value) ?? POWER_OPTIONS[0];
   return (
-    <MultiSelectDropdown title="Potência" summary={current.label} active={value > 0} doneLabel="Concluído">
+    <MultiSelectDropdown title="Potência" summary={current.short} active={value > 0} doneLabel="Concluído">
       {POWER_OPTIONS.map((o) => (
         <SelectRow key={o.kw} label={o.label} checked={o.kw === value} onPress={() => onChange(o.kw)} />
       ))}

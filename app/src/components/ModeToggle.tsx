@@ -7,11 +7,20 @@ const OPTIONS: { mode: Mode; label: string; a11y: string }[] = [
   { mode: 'ev', label: '⚡', a11y: 'Elétrico' },
 ];
 
-/** Two-segment pill switching between fuel stations and EV chargers. */
-export function ModeToggle({ value, onChange }: { value: Mode; onChange: (m: Mode) => void }) {
+/**
+ * Two-segment pill (icons only) switching between fuel and EV chargers.
+ * `flat` drops the shadow for use inside the search bar.
+ */
+export function ModeToggle({ value, onChange, flat }: { value: Mode; onChange: (m: Mode) => void; flat?: boolean }) {
   const t = useTheme();
   return (
-    <View accessibilityRole="radiogroup" style={[styles.wrap, { backgroundColor: t.bg, shadowColor: t.shadow }]}>
+    <View
+      accessibilityRole="radiogroup"
+      style={[
+        styles.wrap,
+        flat ? { backgroundColor: t.surface, elevation: 0, shadowOpacity: 0 } : { backgroundColor: t.bg, shadowColor: t.shadow },
+      ]}
+    >
       {OPTIONS.map((o) => {
         const active = o.mode === value;
         return (
@@ -24,7 +33,6 @@ export function ModeToggle({ value, onChange }: { value: Mode; onChange: (m: Mod
             style={[styles.seg, active && { backgroundColor: t.chipActive }]}
           >
             <Text style={styles.icon}>{o.label}</Text>
-            <Text style={[styles.text, { color: active ? t.chipActiveText : t.text }]}>{o.a11y}</Text>
           </Pressable>
         );
       })}
@@ -42,7 +50,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  seg: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 17 },
-  icon: { fontSize: 13 },
-  text: { fontSize: 13, fontWeight: '700' },
+  seg: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 17 },
+  icon: { fontSize: 15 },
 });

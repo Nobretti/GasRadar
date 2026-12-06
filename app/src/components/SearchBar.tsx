@@ -118,7 +118,8 @@ const shadow = { shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, paddingHorizontal: 14, height: 52, gap: 8, ...shadow },
   logo: { width: 32, height: 32, borderRadius: 8 },
-  input: { flex: 1, fontSize: 16, height: '100%' },
+  // minWidth 0: on web an input won't shrink below its default size, pushing `right` off-screen.
+  input: { flex: 1, minWidth: 0, fontSize: 16, height: '100%' },
   clear: { fontSize: 16, paddingHorizontal: 4 },
   // Overlay below the bar so it doesn't push the chips/panel around.
   list: { position: 'absolute', top: 60, left: 0, right: 0, zIndex: 10, borderRadius: 16, maxHeight: 300, overflow: 'hidden', ...shadow },
