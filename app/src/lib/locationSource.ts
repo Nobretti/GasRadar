@@ -21,7 +21,6 @@ let nextPromise: Promise<Next | null> | null = null;
 /** The new API, when this build has its native module (older Expo Go builds may not). */
 function loadNext(): Promise<Next | null> {
   if (Platform.OS !== 'android') return Promise.resolve(null);
-  console.warn('[loc] native next module present:', !!requireOptionalNativeModule('LocationModuleNext'));
   nextPromise ??= requireOptionalNativeModule('LocationModuleNext')
     ? import('expo-location/next').then(
         (next) => {
@@ -31,10 +30,7 @@ function loadNext(): Promise<Next | null> {
           }
           return next;
         },
-        (e) => {
-          console.warn('[loc] next import failed', e);
-          return null;
-        },
+        () => null,
       )
     : Promise.resolve(null);
   return nextPromise;

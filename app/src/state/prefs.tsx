@@ -21,7 +21,7 @@ export interface Prefs {
 
 const DEFAULTS: Prefs = {
   mode: 'fuel',
-  fuels: ['gasoleo_simples'],
+  fuels: ['gasolina_95'],
   brands: [],
   radiusKm: 5,
   ev: { connectors: [], minKw: 0, car: DEFAULT_CAR },
