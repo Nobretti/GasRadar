@@ -1,13 +1,34 @@
 import type { ConnectorCode } from '@gasradar/shared';
 
-export const CONNECTORS: { code: ConnectorCode; label: string; hint: string }[] = [
-  { code: 'type2', label: 'Tipo 2', hint: 'AC · Mennekes' },
-  { code: 'ccs2', label: 'CCS2', hint: 'DC rápido' },
-  { code: 'chademo', label: 'CHAdeMO', hint: 'DC rápido' },
-  { code: 'tesla', label: 'Tesla', hint: 'Supercharger' },
-  { code: 'schuko', label: 'Schuko', hint: 'Tomada doméstica' },
-  { code: 'other', label: 'Outros', hint: '' },
+export type ConnectorGroupId = 'dc' | 'ac' | 'other';
+
+/** Plug families, in display order. */
+export const CONNECTOR_GROUPS: { id: ConnectorGroupId; label: string }[] = [
+  { id: 'dc', label: 'DC · carregamento rápido' },
+  { id: 'ac', label: 'AC · carregamento normal' },
+  { id: 'other', label: 'Outras' },
 ];
+
+/** Every plug type, grouped by family. */
+export const CONNECTORS: { code: ConnectorCode; group: ConnectorGroupId; label: string; hint: string }[] = [
+  { code: 'ccs2', group: 'dc', label: 'CCS2', hint: 'Combo' },
+  { code: 'chademo', group: 'dc', label: 'CHAdeMO', hint: '' },
+  { code: 'tesla', group: 'dc', label: 'Tesla', hint: 'Supercharger' },
+  { code: 'type2', group: 'ac', label: 'Tipo 2', hint: 'Mennekes' },
+  { code: 'schuko', group: 'ac', label: 'Schuko', hint: 'Tomada doméstica' },
+  { code: 'other', group: 'other', label: 'Outros', hint: '' },
+];
+
+export const CONNECTORS_BY_GROUP = CONNECTOR_GROUPS.map((g) => ({
+  ...g,
+  connectors: CONNECTORS.filter((c) => c.group === g.id),
+}));
+
+const ORDER = new Map(CONNECTORS.map((c, i) => [c.code, i]));
+/** Sort a selection into the grouped display order. */
+export function sortConnectors(codes: ConnectorCode[]): ConnectorCode[] {
+  return [...codes].sort((a, b) => (ORDER.get(a) ?? 99) - (ORDER.get(b) ?? 99));
+}
 
 export function connectorLabel(code: ConnectorCode): string {
   return CONNECTORS.find((c) => c.code === code)?.label ?? code;

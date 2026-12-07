@@ -72,7 +72,7 @@ export function EvStationHero({
 
       <View style={[styles.row, styles.bottom]}>
         <View style={styles.info}>
-          <Text style={[styles.big, { color: t.text }]}>
+          <Text style={[styles.big, { color: t.text }]} numberOfLines={1} adjustsFontSizeToFit>
             {est ? `≈ ${formatChargeTime(est.minutes)}` : formatKw(station.max_power_kw)}
           </Text>
           <Text style={[styles.meta, { color: t.muted }]} numberOfLines={2}>
@@ -173,12 +173,12 @@ const styles = StyleSheet.create({
   liveText: { fontSize: 12, fontWeight: '700' },
   liveAge: { fontSize: 12 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, maxWidth: '100%' },
   pillText: { fontSize: 12, fontWeight: '600' },
   cost: { fontSize: 12 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12 },
   rowName: { fontSize: 15, fontWeight: '600' },
   rowSub: { fontSize: 12, marginTop: 1 },
-  right: { alignItems: 'flex-end', gap: 3 },
+  right: { alignItems: 'flex-end', gap: 3, maxWidth: '40%' },
   rowTime: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

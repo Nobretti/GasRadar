@@ -80,6 +80,16 @@ export function MultiSelectDropdown({ title, summary, active, headerAction, done
   );
 }
 
+/** A small section heading between rows of a MultiSelectDropdown panel (e.g. "Gasolina"). */
+export function SelectGroupHeader({ label }: { label: string }) {
+  const t = useTheme();
+  return (
+    <Text style={[styles.groupHeader, { color: t.muted }]} numberOfLines={1} accessibilityRole="header">
+      {label.toUpperCase()}
+    </Text>
+  );
+}
+
 /** A checkbox row inside a MultiSelectDropdown panel. */
 export function SelectRow({
   label,
@@ -112,7 +122,11 @@ export function SelectRow({
       <Text style={[styles.rowLabel, { color: t.text }]} numberOfLines={1}>
         {label}
       </Text>
-      {(detail ?? count) != null && <Text style={{ color: t.muted, fontSize: 12 }}>{detail ?? count}</Text>}
+      {(detail ?? count) != null && (
+        <Text style={[styles.rowDetail, { color: t.muted }]} numberOfLines={1}>
+          {detail ?? count}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -155,5 +169,7 @@ const styles = StyleSheet.create({
   box: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tick: { fontSize: 12, fontWeight: '900', lineHeight: 14 },
   rowLabel: { flex: 1, fontSize: 15, fontWeight: '600' },
+  rowDetail: { fontSize: 12, flexShrink: 1, maxWidth: '45%' },
+  groupHeader: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 },
   done: { margin: 12, paddingVertical: 11, borderRadius: 12, alignItems: 'center' },
 });

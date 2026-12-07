@@ -19,7 +19,7 @@ import { brandColor } from '../lib/brands';
 import { formatKw, speedColor } from '../lib/ev';
 import { formatPrice } from '../lib/format';
 import { takePendingFocus, useEvStations, useFuelStations } from '../lib/stationQueries';
-import { useUserLocation } from '../lib/useUserLocation';
+import { distanceM, useUserLocation, type LatLng } from '../lib/useUserLocation';
 import { usePrefs } from '../state/prefs';
 import { useTheme } from '../theme';
 
@@ -32,6 +32,8 @@ const NO_EV: EvStationResult[] = [];
 const PANEL_HEIGHT = 330;
 const SIDEBAR_WIDTH = 400;
 const WIDE_BREAKPOINT = 768;
+/** Live GPS movement beyond this distance from the last framed spot reframes the map. */
+const REFIT_MOVE_M = 1_000;
 
 export default function NearbyScreen() {
   const t = useTheme();
@@ -87,9 +89,9 @@ export default function NearbyScreen() {
     [ev, evStations, fuelStations],
   );
 
-  // New results: select the best again and frame origin + best options. Not when the results
-  // only changed because the GPS position moved (live tracking): then leave the map and the
-  // user's selection alone. The locate-me button (fixId) and any search/filter change refit.
+  // New results: select the best again and frame origin + best options. Small live GPS moves
+  // leave the map and the user's selection alone; a move of more than REFIT_MOVE_M reframes.
+  // The locate-me button (fixId) and any search/filter change refit.
   const activeData = ev ? evQuery.data : fuelQuery.data;
   const activeIsStale = ev ? evQuery.isPlaceholderData : fuelQuery.isPlaceholderData;
   const fitKey = JSON.stringify([
@@ -103,10 +105,13 @@ export default function NearbyScreen() {
     prefs.ev,
   ]);
   const lastFitKey = useRef<string | null>(null);
+  const lastFitCenter = useRef<LatLng | null>(null);
   useEffect(() => {
     if (!center || !activeData || activeIsStale) return;
-    if (lastFitKey.current === fitKey) return; // passive GPS movement
+    const farMove = lastFitCenter.current != null && distanceM(lastFitCenter.current, center) > REFIT_MOVE_M;
+    if (lastFitKey.current === fitKey && !farMove) return; // small passive GPS movement
     lastFitKey.current = fitKey;
+    lastFitCenter.current = center;
     setSelectedId(null);
     map.current?.fitTo([center, ...activeData.stations.slice(0, 6)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,14 +147,18 @@ export default function NearbyScreen() {
   const hasSelection = ev ? selectedEv != null : selectedFuel != null;
 
   const locationBanner =
-    (loc.status === 'denied' || loc.status === 'error') && origin.kind === 'gps' ? (
+    (loc.status === 'denied' || loc.status === 'error' || loc.status === 'searching') && origin.kind === 'gps' ? (
       <View style={[styles.banner, { backgroundColor: wide ? t.surface : t.bg }, wide && styles.bannerInPanel]}>
         <Text style={{ color: t.text, fontSize: 13 }}>
           {loc.status === 'denied'
             ? 'Localização desativada — a mostrar Lisboa. Pesquise uma morada ou permita a localização.'
-            : loc.coords
-              ? 'GPS desligado — a mostrar a última posição conhecida. Ligue a localização para atualizar.'
-              : 'Localização indisponível — a mostrar Lisboa. Pesquise uma morada ou ligue a localização.'}
+            : loc.status === 'searching'
+              ? loc.coords
+                ? 'À procura de sinal GPS — a mostrar a última posição conhecida.'
+                : 'À procura de sinal GPS — a mostrar Lisboa entretanto.'
+              : loc.coords
+                ? 'GPS desligado — a mostrar a última posição conhecida. Ligue a localização para atualizar.'
+                : 'Localização desligada — a mostrar Lisboa. Pesquise uma morada ou ligue a localização.'}
         </Text>
       </View>
     ) : null;
@@ -195,7 +204,7 @@ export default function NearbyScreen() {
       </View>
 
       {/* Map controls, bottom right above the panel: mode toggle, filters, locate-me. */}
-      <View style={[styles.controls, { bottom: wide ? 24 : PANEL_HEIGHT + 16 }]} pointerEvents="box-none">
+      <View style={[styles.controls, { bottom: wide ? 24 : PANEL_HEIGHT + insets.bottom + 14 }]} pointerEvents="box-none">
         <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />
         <Pressable
           onPress={() => router.push('/filters')}

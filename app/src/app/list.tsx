@@ -10,7 +10,7 @@ import { CheapestIcon, GoIcon } from '../components/Icons';
 import { DEFAULT_ORIGIN } from '../config';
 import { connectorLabel, formatKw } from '../lib/ev';
 import { formatAge, formatDistance, formatPrice, isStale } from '../lib/format';
-import { fuelLabel, fuelShort } from '../lib/fuels';
+import { byFuelOrder, fuelLabel, fuelShort } from '../lib/fuels';
 import { openDirections } from '../lib/navigate';
 import { setPendingFocus, useEvStations, useFuelStations } from '../lib/stationQueries';
 import { usePrefs } from '../state/prefs';
@@ -167,8 +167,14 @@ function FuelCard({
           </Text>
         </View>
         <View style={styles.priceCol}>
-          <Text style={[styles.price, { color: stale ? t.muted : t.text }]}>{formatPrice(s.price)}</Text>
-          {s.fuel && <Text style={[styles.fuel, { color: t.muted }]}>{fuelLabel(s.fuel)}</Text>}
+          <Text style={[styles.price, { color: stale ? t.muted : t.text }]} numberOfLines={1}>
+            {formatPrice(s.price)}
+          </Text>
+          {s.fuel && (
+            <Text style={[styles.fuel, { color: t.muted }]} numberOfLines={2}>
+              {fuelLabel(s.fuel)}
+            </Text>
+          )}
         </View>
       </View>
 
@@ -186,7 +192,7 @@ function FuelCard({
 
       {s.prices.length > 1 && (
         <View style={styles.others}>
-          {s.prices.slice(1).map((p) => (
+          {byFuelOrder(s.prices.slice(1)).map((p) => (
             <View key={p.fuel} style={[styles.otherPill, { backgroundColor: t.surface }]}>
               <Text style={[styles.otherFuel, { color: t.muted }]}>{fuelShort(p.fuel)}</Text>
               <Text style={[styles.otherPrice, { color: t.text }]}>{formatPrice(p.price)}</Text>
@@ -278,7 +284,9 @@ function EvCard({
         </View>
         <View style={styles.priceCol}>
           <Text style={[styles.price, { color: est ? t.text : t.muted }]}>{est ? formatChargeTime(est.minutes) : '—'}</Text>
-          <Text style={[styles.fuel, { color: t.muted }]}>{est ? `a ~${formatKw(est.power_kw)}` : 'potência desconhecida'}</Text>
+          <Text style={[styles.fuel, { color: t.muted }]} numberOfLines={2}>
+            {est ? `a ~${formatKw(est.power_kw)}` : 'potência desconhecida'}
+          </Text>
         </View>
       </View>
 
@@ -350,7 +358,11 @@ function Tag({
   return (
     <View style={[styles.tag, { backgroundColor: bg }]}>
       {icon}
-      {text != null && <Text style={[styles.tagText, { color: fg }]}>{text}</Text>}
+      {text != null && (
+        <Text style={[styles.tagText, { color: fg }]} numberOfLines={2}>
+          {text}
+        </Text>
+      )}
     </View>
   );
 }
@@ -359,7 +371,9 @@ function SummaryItem({ label, value, accent }: { label: string; value: string; a
   const t = useTheme();
   return (
     <View style={styles.summaryItem}>
-      <Text style={[styles.summaryValue, { color: accent ? t.primary : t.text }]}>{value}</Text>
+      <Text style={[styles.summaryValue, { color: accent ? t.primary : t.text }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
       <Text style={[styles.summaryLabel, { color: t.muted }]}>{label}</Text>
     </View>
   );
@@ -436,14 +450,15 @@ const styles = StyleSheet.create({
   info: { flex: 1, gap: 1 },
   name: { fontSize: 16, fontWeight: '700' },
   sub: { fontSize: 12 },
-  priceCol: { alignItems: 'flex-end' },
+  priceCol: { alignItems: 'flex-end', maxWidth: '38%' },
+  // flexShrink: long names/prices wrap or cut instead of running past the card edge.
   price: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
-  fuel: { fontSize: 11, fontWeight: '600', marginTop: 1 },
+  fuel: { fontSize: 11, fontWeight: '600', marginTop: 1, textAlign: 'right' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  tagText: { fontSize: 12, fontWeight: '600' },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, maxWidth: '100%' },
+  tagText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
   others: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  otherPill: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  otherPill: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, maxWidth: '100%' },
   otherFuel: { fontSize: 12, fontWeight: '600' },
   otherPrice: { fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: 8 },

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api/client';
 import { BrandBadge } from '../components/BrandBadge';
-import { FUELS, toggleFuel } from '../lib/fuels';
+import { FUELS_BY_GROUP, toggleFuel } from '../lib/fuels';
 import { usePrefs } from '../state/prefs';
 import { useTheme } from '../theme';
 
@@ -41,11 +41,21 @@ export default function FiltersScreen() {
       ) : (
         <>
       <Text style={[styles.section, { color: t.muted }]}>COMBUSTÍVEIS · escolha um ou mais</Text>
-      <View style={styles.wrap}>
-        {FUELS.map((f) => (
-          <Chip key={f.code} label={f.label} active={prefs.fuels.includes(f.code)} onPress={() => prefs.update({ fuels: toggleFuel(prefs.fuels, f.code) })} />
-        ))}
-      </View>
+      {FUELS_BY_GROUP.map((g) => (
+        <View key={g.id} style={styles.group}>
+          <Text style={[styles.groupLabel, { color: t.text }]}>{g.label}</Text>
+          <View style={styles.wrap}>
+            {g.fuels.map((f) => (
+              <Chip
+                key={f.code}
+                label={f.label}
+                active={prefs.fuels.includes(f.code)}
+                onPress={() => prefs.update({ fuels: toggleFuel(prefs.fuels, f.code) })}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
 
       <View style={styles.sectionRow}>
         <Text style={[styles.section, { color: t.muted }]}>MARCAS</Text>
@@ -171,7 +181,9 @@ function Chip({ label, active, onPress, icon }: { label: string; active: boolean
       style={[styles.chip, { backgroundColor: active ? t.chipActive : t.surface }]}
     >
       {icon}
-      <Text style={{ color: active ? t.chipActiveText : t.text, fontWeight: '600' }}>{label}</Text>
+      <Text style={[styles.chipText, { color: active ? t.chipActiveText : t.text }]} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -187,7 +199,11 @@ const styles = StyleSheet.create({
   section: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, marginTop: 12 },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18 },
+  // maxWidth + flexShrink: a long label is cut with "…" instead of running past the screen edge.
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, maxWidth: '100%' },
+  chipText: { fontWeight: '600', flexShrink: 1 },
+  group: { gap: 6 },
+  groupLabel: { fontSize: 14, fontWeight: '700' },
   hint: { fontSize: 12 },
   source: { fontSize: 11, marginTop: 24, lineHeight: 16 },
 });

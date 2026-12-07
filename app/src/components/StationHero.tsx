@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StationResult } from '@gasradar/shared';
 import { BrandBadge } from './BrandBadge';
 import { CheapestIcon, GoIcon } from './Icons';
-import { fuelLabel, fuelShort } from '../lib/fuels';
+import { byFuelOrder, fuelLabel, fuelShort } from '../lib/fuels';
 import { formatAge, formatDistance, formatPrice, isStale } from '../lib/format';
 import { openDirections } from '../lib/navigate';
 import { useTheme } from '../theme';
@@ -30,9 +30,12 @@ export function StationHero({ station, cheapest }: { station: StationResult; che
         </View>
       </View>
       <View style={[styles.row, styles.bottom]}>
-        <View>
-          <Text style={[styles.price, { color: stale ? t.muted : t.text }]}>{formatPrice(station.price)}</Text>
-          <Text style={[styles.meta, { color: t.muted }]}>
+        {/* flex: 1 so a long fuel name / age wraps here instead of pushing the Go button off-screen. */}
+        <View style={styles.info}>
+          <Text style={[styles.price, { color: stale ? t.muted : t.text }]} numberOfLines={1} adjustsFontSizeToFit>
+            {formatPrice(station.price)}
+          </Text>
+          <Text style={[styles.meta, { color: t.muted }]} numberOfLines={2}>
             {station.fuel ? fuelLabel(station.fuel) : 'Preço indisponível'} · {formatDistance(station.distance_m)}
             {station.reported_at ? ` · ${formatAge(station.reported_at)}` : ''}
           </Text>
@@ -48,7 +51,7 @@ export function StationHero({ station, cheapest }: { station: StationResult; che
       </View>
       {station.prices.length > 1 && (
         <View style={styles.others}>
-          {station.prices.slice(1).map((p) => (
+          {byFuelOrder(station.prices.slice(1)).map((p) => (
             <View key={p.fuel} style={[styles.otherPill, { backgroundColor: t.surface }]}>
               <Text style={[styles.otherFuel, { color: t.muted }]}>{fuelShort(p.fuel)}</Text>
               <Text style={[styles.otherPrice, { color: isStale(p.reported_at) ? t.muted : t.text }]}>{formatPrice(p.price)}</Text>

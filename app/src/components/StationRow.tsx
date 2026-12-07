@@ -33,7 +33,11 @@ export function StationRow({
         <Text style={[styles.price, { color: isStale(station.reported_at) ? t.muted : t.text }]}>
           {formatPrice(station.price)}
         </Text>
-        {showFuel && station.fuel && <Text style={[styles.fuel, { color: t.muted }]}>{fuelShort(station.fuel)}</Text>}
+        {showFuel && station.fuel && (
+          <Text style={[styles.fuel, { color: t.muted }]} numberOfLines={1}>
+            {fuelShort(station.fuel)}
+          </Text>
+        )}
       </View>
     </Pressable>
   );
@@ -44,7 +48,7 @@ const styles = StyleSheet.create({
   info: { flex: 1 },
   name: { fontSize: 15, fontWeight: '600' },
   sub: { fontSize: 12, marginTop: 1 },
-  priceCol: { alignItems: 'flex-end' },
+  priceCol: { alignItems: 'flex-end', maxWidth: '40%' },
   price: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   fuel: { fontSize: 11, fontWeight: '600', marginTop: 1 },
 });
