@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
+import { askToEnable, currentFix, lastKnown, watch, type Fix } from './locationSource';
 
 export type LatLng = { lat: number; lng: number };
 
@@ -17,7 +18,9 @@ type State =
   | { status: 'denied'; coords: null };
 
 /** Wait this long for one fresh fix before falling back to the last known position. */
-const FIX_TIMEOUT_MS = 15_000;
+const FIX_TIMEOUT_S = 15;
+/** A position younger than this counts as a live fix. */
+const FRESH_MS = 60_000;
 /** A browser permission prompt left unanswered. */
 const PROMPT_TIMEOUT_MS = 10_000;
 /** Only publish a new position (and so re-query stations) after moving at least this far. */
@@ -40,16 +43,12 @@ export function distanceM(a: LatLng, b: LatLng) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-/**
- * High = GPS. Balanced never switches the GPS chip on (Wi-Fi/cell only), so on a phone with GPS
- * on but poor network location it never gets a fix. Watching stops in the background.
- */
-const ACCURACY = Location.Accuracy.High;
-
 const servicesOn = () =>
   Platform.OS === 'web' ? Promise.resolve(true) : Location.hasServicesEnabledAsync().catch(() => false);
 
-const toLatLng = (p: Location.LocationObject): LatLng => ({ lat: p.coords.latitude, lng: p.coords.longitude });
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 160);
+
+const toLatLng = (f: Fix): LatLng => ({ lat: f.lat, lng: f.lng });
 
 /**
  * The user's position, kept up to date:
@@ -68,11 +67,17 @@ export function useUserLocation() {
   const [fixId, setFixId] = useState(0);
   const coordsRef = useRef<LatLng | null>(null);
   const statusRef = useRef<Status>('loading');
-  const watchRef = useRef<Location.LocationSubscription | null>(null);
+  const watchRef = useRef<{ remove: () => void } | null>(null);
   const startingRef = useRef(false);
   const busyRef = useRef(false);
   /** Mounted and in the foreground: a watch that finishes starting after this turned false is dropped. */
   const activeRef = useRef(true);
+  /** Recent failures, newest last: shown by the location diagnostics. */
+  const errorsRef = useRef<string[]>([]);
+  const note = useCallback((step: string, e: unknown) => {
+    const at = new Date().toTimeString().slice(0, 8);
+    errorsRef.current = [...errorsRef.current.slice(-5), `${at} ${step}: ${errText(e)}`];
+  }, []);
 
   const publish = useCallback((s: State) => {
     statusRef.current = s.status;
@@ -106,23 +111,25 @@ export function useUserLocation() {
     if (watchRef.current || startingRef.current) return;
     startingRef.current = true;
     try {
-      const sub = await Location.watchPositionAsync(
-        // No settings dialog: the watch must register even while location is off.
-        { accuracy: ACCURACY, distanceInterval: 50, timeInterval: 5_000, mayShowUserSettingsDialog: false },
-        (pos) => onFix(toLatLng(pos)),
+      // GPS accuracy (see locationSource): works with and without Google Play services.
+      const sub = await watch(
+        (f) => onFix(toLatLng(f)),
         // Location went away: keep the watch, updates resume when it is back.
-        () => {
+        (err) => {
+          note('watch', err);
           if (statusRef.current === 'ok') publish({ status: 'searching', coords: coordsRef.current });
         },
       );
       if (activeRef.current) watchRef.current = sub;
       else sub.remove();
-    } catch {
-      // Not allowed or not supported: acquire() reports the state; the next locate retries.
+    } catch (e) {
+      note('watch start', e);
+      // Location off, not allowed or not supported: acquire() reports the state and starts the
+      // watch again on its next run.
     } finally {
       startingRef.current = false;
     }
-  }, [onFix, publish]);
+  }, [onFix, publish, note]);
 
   /** Get a fresh fix. `silent`: no permission prompt, no "turn on location" dialog. */
   const acquire = useCallback(
@@ -134,24 +141,27 @@ export function useUserLocation() {
         const ask = silent ? Location.getForegroundPermissionsAsync() : Location.requestForegroundPermissionsAsync();
         const { status } = await (Platform.OS === 'web' ? withTimeout(ask, PROMPT_TIMEOUT_MS) : ask);
         if (status !== 'granted') {
+          note('permission', status);
           stopWatch();
           if (statusRef.current !== 'denied') publish({ status: 'denied', coords: null });
           return null;
         }
-        void startWatch();
-
         if (!(await servicesOn())) {
           let turnedOn = false;
           if (!silent && Platform.OS === 'android') {
-            // Explicit request on Android: the system "turn on location" dialog.
-            turnedOn = await Location.enableNetworkProviderAsync().then(
-              () => true,
-              () => false,
+            // Explicit request on Android: the "turn on location" dialog (or Settings without
+            // Google services).
+            turnedOn = await askToEnable().then(
+              (on) => on,
+              (e) => {
+                note('turn on location', e);
+                return false;
+              },
             );
           }
           if (!turnedOn) {
             if (!coordsRef.current) {
-              const any = await Location.getLastKnownPositionAsync().catch(() => null);
+              const any = await lastKnown().catch(() => null);
               if (any) coordsRef.current = toLatLng(any);
             }
             markNoFix('error');
@@ -159,37 +169,43 @@ export function useUserLocation() {
           }
         }
 
+        void startWatch();
+
         // Something to show at once while the fresh fix comes in.
         if (statusRef.current !== 'ok' && !coordsRef.current) {
-          const last = await Location.getLastKnownPositionAsync().catch(() => null);
+          const last = await lastKnown().catch(() => null);
           if (last && (statusRef.current as Status) !== 'ok') {
             coordsRef.current = toLatLng(last);
             if (!silent) setState({ status: 'loading', coords: coordsRef.current });
           }
         }
         try {
-          const cur = await withTimeout(
-            Location.getCurrentPositionAsync({ accuracy: ACCURACY, mayShowUserSettingsDialog: false }),
-            FIX_TIMEOUT_MS,
-          );
+          // The native side has its own timeout; this one only guards against a call that never answers.
+          const cur = await withTimeout(currentFix(FIX_TIMEOUT_S), (FIX_TIMEOUT_S + 5) * 1000);
+          if (!cur || Date.now() - cur.timestamp > FRESH_MS) {
+            if (cur && !coordsRef.current) coordsRef.current = toLatLng(cur);
+            throw new Error(cur ? 'sem posição nova (só a última conhecida)' : 'sem posição');
+          }
           const c = toLatLng(cur);
           publish({ status: 'ok', coords: c });
           if (!silent) setFixId((n) => n + 1);
           return c;
-        } catch {
+        } catch (e) {
+          note('current position', e);
           // Location is on but no fix in time (indoors, cold GPS): show the last known position
           // and keep waiting; the watch delivers the first fix when it comes.
           if ((statusRef.current as Status) !== 'ok') markNoFix('searching');
           return coordsRef.current;
         }
-      } catch {
+      } catch (e) {
+        note('locate', e);
         if (statusRef.current !== 'ok') markNoFix('error');
         return coordsRef.current;
       } finally {
         busyRef.current = false;
       }
     },
-    [publish, startWatch, stopWatch, markNoFix],
+    [publish, startWatch, stopWatch, markNoFix, note],
   );
 
   /** Locate-me: show the loading state, then get a fresh fix (and recenter: fixId changes). */
@@ -246,5 +262,11 @@ export function useUserLocation() {
     return () => clearInterval(id);
   }, [status, acquire]);
 
-  return { ...state, fixId, locate };
+  /** A snapshot for the diagnostics screen (stable function: reads the refs when called). */
+  const diagnosticsState = useCallback(
+    () => ({ status: statusRef.current, watching: watchRef.current != null, errors: errorsRef.current }),
+    [],
+  );
+
+  return { ...state, fixId, locate, diagnosticsState };
 }

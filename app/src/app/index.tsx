@@ -8,6 +8,7 @@ import { BrandDropdown } from '../components/BrandDropdown';
 import { ConnectorDropdown, PowerDropdown } from '../components/EvDropdowns';
 import { EvStationHero, EvStationRow } from '../components/EvStation';
 import { FuelDropdown } from '../components/FuelDropdown';
+import { LocationDiagnostics } from '../components/LocationDiagnostics';
 import { ModeToggle } from '../components/ModeToggle';
 import { SearchBar } from '../components/SearchBar';
 import { StationHero } from '../components/StationHero';
@@ -40,6 +41,7 @@ export default function NearbyScreen() {
   const insets = useSafeAreaInsets();
   const prefs = usePrefs();
   const loc = useUserLocation();
+  const [diagOpen, setDiagOpen] = useState(false);
   const map = useRef<StationMapHandle>(null);
   const { width } = useWindowDimensions();
   // Desktop / tablet landscape: results in a left sidebar instead of a bottom panel.
@@ -148,7 +150,11 @@ export default function NearbyScreen() {
 
   const locationBanner =
     (loc.status === 'denied' || loc.status === 'error' || loc.status === 'searching') && origin.kind === 'gps' ? (
-      <View style={[styles.banner, { backgroundColor: wide ? t.surface : t.bg }, wide && styles.bannerInPanel]}>
+      <Pressable
+        onPress={() => setDiagOpen(true)}
+        accessibilityRole="button"
+        style={[styles.banner, { backgroundColor: wide ? t.surface : t.bg }, wide && styles.bannerInPanel]}
+      >
         <Text style={{ color: t.text, fontSize: 13 }}>
           {loc.status === 'denied'
             ? 'Localização desativada — a mostrar Lisboa. Pesquise uma morada ou permita a localização.'
@@ -160,7 +166,8 @@ export default function NearbyScreen() {
                 ? 'GPS desligado — a mostrar a última posição conhecida. Ligue a localização para atualizar.'
                 : 'Localização desligada — a mostrar Lisboa. Pesquise uma morada ou ligue a localização.'}
         </Text>
-      </View>
+        <Text style={{ color: t.primary, fontSize: 12, fontWeight: '700', marginTop: 4 }}>Toque para ver o diagnóstico</Text>
+      </Pressable>
     ) : null;
 
   return (
@@ -221,6 +228,8 @@ export default function NearbyScreen() {
             setOrigin({ kind: 'gps' });
             await loc.locate();
           }}
+          // Long press: location diagnostics (why GPS isn't working on this phone).
+          onLongPress={() => setDiagOpen(true)}
           style={({ pressed }) => [styles.fab, { backgroundColor: t.bg, shadowColor: t.shadow, opacity: pressed ? 0.7 : 1 }]}
         >
           {loc.status === 'loading' && origin.kind === 'gps' ? (
@@ -230,6 +239,8 @@ export default function NearbyScreen() {
           )}
         </Pressable>
       </View>
+
+      <LocationDiagnostics visible={diagOpen} onClose={() => setDiagOpen(false)} state={loc.diagnosticsState} />
 
       {/* Bottom panel */}
       <View
