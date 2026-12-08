@@ -35,7 +35,8 @@ export async function runIngest(job: IngestJob): Promise<void> {
       await pool.query('UPDATE ingest_runs SET finished_at=now(), ok=true, stats=$2 WHERE id=$1', [runId, stats]);
       return;
     }
-    if (job === 'dgeg' || job === 'all') stats.dgeg = await ingestDgeg();
+    const dgeg = job === 'dgeg' || job === 'all' ? await ingestDgeg() : null;
+    if (dgeg) stats.dgeg = dgeg;
     if (job === 'osm' || job === 'all') {
       stats.osm = await ingestOsm();
       stats.merge = await mergeOsm();
@@ -48,8 +49,10 @@ export async function runIngest(job: IngestJob): Promise<void> {
           stats.ev = { error: String(e) };
         }
       }
-    } else {
-      // Re-link after DGEG changes so new DGEG stations absorb OSM-only duplicates.
+    } else if (dgeg && (dgeg.newStations > 0 || dgeg.removedStale > 0)) {
+      // Re-link only when the set of DGEG stations changed: new ones absorb OSM-only duplicates,
+      // removed ones let OSM stations show again. The merge rewrites every station, so it does
+      // not run on the frequent price-only refreshes.
       const { rows: c } = await pool.query('SELECT count(*)::int AS n FROM osm_stations');
       if (c[0].n > 0) stats.merge = await mergeOsm();
     }

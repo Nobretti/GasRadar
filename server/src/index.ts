@@ -5,8 +5,8 @@ import { pool } from './db/pool.js';
 import { runIngest } from './ingest/run.js';
 import { startScheduler } from './ingest/scheduler.js';
 
-/** Longest gap between scheduled price runs (20:00 → 07:00) plus slack. */
-const STALE_AFTER_H = 12;
+/** Longest gap between scheduled price runs (1 h at night) plus slack. */
+const STALE_AFTER_H = 2;
 
 try {
   await migrate();
@@ -31,8 +31,8 @@ if (config.runScheduler) {
       app.log.info('[startup] no stations yet: running the first full ingest in the background');
       runIngest('all').catch((e) => app.log.error(e, '[startup] first ingest failed'));
     } else {
-      // Catch up after downtime or a redeploy: prices older than the gap between scheduled runs
-      // (07:00, 13:00, 20:00) are refreshed now instead of at the next run.
+      // Catch up after downtime: prices older than the longest gap between scheduled runs are
+      // refreshed now instead of at the next run.
       const { rows: last } = await pool.query<{ t: Date | null }>(
         "SELECT max(finished_at) AS t FROM ingest_runs WHERE ok AND source <> 'ev'",
       );

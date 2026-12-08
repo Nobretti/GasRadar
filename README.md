@@ -110,7 +110,7 @@ A fresh deploy is ready about 2–3 minutes after it starts, once the first inge
 
 | Source | What | Refresh |
 |---|---|---|
-| [DGEG – Preços dos Combustíveis Online](https://precoscombustiveis.dgeg.gov.pt) | Every station on mainland Portugal that is legally required to report prices: ~3,100 stations, 7 fuels | 07:00, 13:00, 20:00 + nightly full run |
+| [DGEG – Preços dos Combustíveis Online](https://precoscombustiveis.dgeg.gov.pt) | Every station on mainland Portugal that is legally required to report prices: ~3,100 stations, 7 fuels | Every 30 min 06:00–24:00, hourly at night + nightly full run (03:30) |
 | OpenStreetMap (Overpass) | Station locations; adds stations DGEG doesn't list (incl. Madeira & Azores) with "price unavailable" | nightly |
 | [Open Charge Map](https://openchargemap.org) | EV charging stations in Portugal: plugs, AC/DC, power (kW), operator, cost text. Needs a free API key (`OCM_API_KEY`) | nightly |
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalBrand, normalizeText } from '../src/ingest/brands.js';
-import { isValidPtCoord, parsePrice } from '../src/ingest/dgeg.js';
+import { dedupeStations, isValidPtCoord, parsePrice, type DgegStation } from '../src/ingest/dgeg.js';
 
 describe('canonicalBrand', () => {
   it.each([
@@ -48,5 +48,13 @@ describe('dgeg parsing', () => {
     expect(isValidPtCoord(40.42, -3.7)).toBe(false); // Madrid
     expect(isValidPtCoord(0, 0)).toBe(false);
     expect(isValidPtCoord(null, null)).toBe(false);
+  });
+});
+
+describe('dedupeStations', () => {
+  const row = (Id: number, DataAtualizacao: string, Preco: string) => ({ Id, DataAtualizacao, Preco }) as DgegStation;
+  it('keeps one row per station, the most recent report', () => {
+    const out = dedupeStations([row(1, '2026-12-01 10:00', '1,7'), row(2, '2026-12-01 09:00', '1,8'), row(1, '2026-12-07 08:00', '1,6')]);
+    expect(out.map((r) => [r.Id, r.Preco])).toEqual([[1, '1,6'], [2, '1,8']]);
   });
 });
