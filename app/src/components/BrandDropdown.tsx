@@ -22,26 +22,26 @@ export function BrandDropdown({ value, onChange }: Props) {
   const labelOf = (code: string) => brands.find((b) => b.code === code)?.label ?? code;
   const summary =
     value.length === 0
-      ? 'Todas as marcas'
+      ? 'Todos os postos'
       : value.length <= 2
         ? value.map(labelOf).join(', ')
         : `${labelOf(value[0])} +${value.length - 1}`;
 
   return (
     <MultiSelectDropdown
-      title="Marcas"
+      title="Postos"
       summary={summary}
       active={value.length > 0}
       headerAction={{ label: 'Limpar', onPress: () => onChange([]), disabled: value.length === 0 }}
-      doneLabel={value.length ? `Mostrar ${value.length} ${value.length === 1 ? 'marca' : 'marcas'}` : 'Concluído'}
+      doneLabel={value.length ? 'Mostrar postos' : 'Concluído'}
     >
       {meta.isPending ? (
         <ActivityIndicator style={{ margin: 20 }} color={t.muted} />
       ) : meta.isError ? (
-        <Text style={[styles.empty, { color: t.muted }]}>Não foi possível carregar as marcas.</Text>
+        <Text style={[styles.empty, { color: t.muted }]}>Não foi possível carregar os postos.</Text>
       ) : (
         <>
-          <SelectRow label="Todas as marcas" checked={value.length === 0} onPress={() => onChange([])} />
+          <SelectRow label="Todos os postos" checked={value.length === 0} onPress={() => onChange([])} />
           {brands.map((b) => (
             <SelectRow
               key={b.code}

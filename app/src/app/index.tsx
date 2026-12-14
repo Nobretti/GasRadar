@@ -317,7 +317,7 @@ export default function NearbyScreen() {
                   ? 'Nenhum posto de carregamento com estas fichas ou potência por perto.'
                   : 'Nenhum posto de carregamento encontrado por perto.'
                 : prefs.brands.length
-                  ? 'Nenhum posto das marcas escolhidas com este combustível por perto.'
+                  ? 'Nenhum dos postos escolhidos com este combustível por perto.'
                   : 'Sem preços disponíveis nesta zona. A DGEG publica preços apenas para Portugal continental.'
             }
           />

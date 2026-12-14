@@ -58,7 +58,7 @@ export default function FiltersScreen() {
       ))}
 
       <View style={styles.sectionRow}>
-        <Text style={[styles.section, { color: t.muted }]}>MARCAS</Text>
+        <Text style={[styles.section, { color: t.muted }]}>POSTOS</Text>
         {prefs.brands.length > 0 && (
           <Pressable onPress={() => prefs.update({ brands: [] })} hitSlop={8}>
             <Text style={{ color: t.primary, fontWeight: '600' }}>Todas</Text>
@@ -68,7 +68,7 @@ export default function FiltersScreen() {
       {meta.isPending ? (
         <ActivityIndicator color={t.muted} />
       ) : meta.isError ? (
-        <Text style={{ color: t.muted }}>Não foi possível carregar as marcas.</Text>
+        <Text style={{ color: t.muted }}>Não foi possível carregar os postos.</Text>
       ) : (
         <View style={styles.wrap}>
           <Chip label="Todas" active={prefs.brands.length === 0} onPress={() => prefs.update({ brands: [] })} />
@@ -104,14 +104,14 @@ export default function FiltersScreen() {
       <Text style={[styles.section, { color: t.muted }]}>APRESENTAÇÃO</Text>
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
-          <Text style={[styles.groupLabel, { color: t.text }]}>Logótipos das marcas</Text>
-          <Text style={[styles.hint, { color: t.muted }]}>Desligado: mostra as iniciais da marca.</Text>
+          <Text style={[styles.groupLabel, { color: t.text }]}>Logótipos dos postos</Text>
+          <Text style={[styles.hint, { color: t.muted }]}>Desligado: mostra as iniciais do posto.</Text>
         </View>
         <Switch
           value={prefs.showLogos}
           onValueChange={(v) => prefs.update({ showLogos: v })}
           trackColor={{ true: t.primary, false: t.border }}
-          accessibilityLabel="Mostrar logótipos das marcas"
+          accessibilityLabel="Mostrar logótipos dos postos"
         />
       </View>
 
