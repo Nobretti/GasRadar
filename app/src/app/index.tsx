@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { EvStationResult, StationResult } from '@gasradar/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandDropdown } from '../components/BrandDropdown';
 import { ConnectorDropdown, PowerDropdown } from '../components/EvDropdowns';
@@ -31,7 +31,8 @@ const NO_FUEL: StationResult[] = [];
 const NO_EV: EvStationResult[] = [];
 
 const PANEL_HEIGHT = 330;
-const SIDEBAR_WIDTH = 400;
+const isWeb = Platform.OS === 'web';
+const SIDEBAR_WIDTH = 420;
 const WIDE_BREAKPOINT = 768;
 /** Live GPS movement beyond this distance from the last framed spot reframes the map. */
 const REFIT_MOVE_M = 1_000;
@@ -47,7 +48,7 @@ export default function NearbyScreen() {
   // Desktop / tablet landscape: results in a left sidebar instead of a bottom panel.
   const wide = width >= WIDE_BREAKPOINT;
   const mapPadding = wide
-    ? { top: 0, right: 0, bottom: 0, left: SIDEBAR_WIDTH + 24 }
+    ? { top: 96, right: 24, bottom: 24, left: SIDEBAR_WIDTH + 24 } // top: clear of the floating search
     : { top: insets.top + 130, right: 0, bottom: PANEL_HEIGHT, left: 0 };
   const [origin, setOrigin] = useState<Origin>({ kind: 'gps' });
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -151,8 +152,9 @@ export default function NearbyScreen() {
   const locationBanner =
     (loc.status === 'denied' || loc.status === 'error' || loc.status === 'searching') && origin.kind === 'gps' ? (
       <Pressable
-        onPress={() => setDiagOpen(true)}
-        accessibilityRole="button"
+        onPress={isWeb ? undefined : () => setDiagOpen(true)}
+        disabled={isWeb}
+        accessibilityRole={isWeb ? undefined : 'button'}
         style={[styles.banner, { backgroundColor: wide ? t.surface : t.bg }, wide && styles.bannerInPanel]}
       >
         <Text style={{ color: t.text, fontSize: 13 }}>
@@ -166,9 +168,55 @@ export default function NearbyScreen() {
                 ? 'GPS desligado — a mostrar a última posição conhecida. Ligue a localização para atualizar.'
                 : 'Localização desligada — a mostrar Lisboa. Pesquise uma morada ou ligue a localização.'}
         </Text>
-        <Text style={{ color: t.primary, fontSize: 12, fontWeight: '700', marginTop: 4 }}>Toque para ver o diagnóstico</Text>
+        {!isWeb && (
+          <Text style={{ color: t.primary, fontSize: 12, fontWeight: '700', marginTop: 4 }}>Toque para ver o diagnóstico</Text>
+        )}
       </Pressable>
     ) : null;
+
+  const filtersButton = (
+    <Pressable
+      onPress={() => router.push('/filters')}
+      accessibilityRole="button"
+      accessibilityLabel="Filtros"
+      style={({ pressed }) => [
+        wide ? styles.inlineBtn : styles.fab,
+        { backgroundColor: wide ? t.surface : t.bg, shadowColor: t.shadow, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <Ionicons name="options-outline" size={wide ? 18 : 22} color={t.text} />
+    </Pressable>
+  );
+
+  // Phones: search + filter dropdowns float over the map. Desktop: the search floats centred over
+  // the map, the dropdowns sit in the sidebar.
+  const searchBar = (
+    <SearchBar
+      near={loc.coords}
+      activeLabel={origin.kind === 'search' ? origin.label : null}
+      onSelect={(r) => setOrigin({ kind: 'search', lat: r.lat, lng: r.lng, label: r.label })}
+      onClear={() => setOrigin({ kind: 'gps' })}
+      bare={wide}
+    />
+  );
+  const filterChips = (
+    <View style={wide ? undefined : styles.chips}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dropdowns}>
+        {ev ? (
+          <>
+            <ConnectorDropdown value={prefs.ev.connectors} onChange={(connectors) => prefs.updateEv({ connectors })} />
+            <PowerDropdown value={prefs.ev.minKw} onChange={(minKw) => prefs.updateEv({ minKw })} />
+          </>
+        ) : (
+          <>
+            <FuelDropdown value={prefs.fuels} onChange={(fuels) => prefs.update({ fuels })} />
+            <BrandDropdown value={prefs.brands} onChange={(brands) => prefs.update({ brands })} />
+          </>
+        )}
+        {wide && filtersButton}
+      </ScrollView>
+    </View>
+  );
 
   return (
     <View style={[styles.flex, { backgroundColor: t.bg }]}>
@@ -184,43 +232,26 @@ export default function NearbyScreen() {
         padding={mapPadding}
       />
 
-      {/* Top: search + filters */}
-      <View style={[styles.top, { paddingTop: insets.top + 8 }, wide && styles.topWide]} pointerEvents="box-none">
-        <SearchBar
-          near={loc.coords}
-          activeLabel={origin.kind === 'search' ? origin.label : null}
-          onSelect={(r) => setOrigin({ kind: 'search', lat: r.lat, lng: r.lng, label: r.label })}
-          onClear={() => setOrigin({ kind: 'gps' })}
-        />
-        <View style={styles.chips}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dropdowns}>
-            {ev ? (
-              <>
-                <ConnectorDropdown value={prefs.ev.connectors} onChange={(connectors) => prefs.updateEv({ connectors })} />
-                <PowerDropdown value={prefs.ev.minKw} onChange={(minKw) => prefs.updateEv({ minKw })} />
-              </>
-            ) : (
-              <>
-                <FuelDropdown value={prefs.fuels} onChange={(fuels) => prefs.update({ fuels })} />
-                <BrandDropdown value={prefs.brands} onChange={(brands) => prefs.update({ brands })} />
-              </>
-            )}
-          </ScrollView>
+      {/* Top (phones): search + filters floating over the map */}
+      {!wide && (
+        <View style={[styles.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+          {searchBar}
+          {filterChips}
+          {locationBanner}
         </View>
-        {!wide && locationBanner}
-      </View>
+      )}
+
+      {/* Desktop: the search, centred over the map area (right of the sidebar). */}
+      {wide && (
+        <View style={styles.searchOverMap} pointerEvents="box-none">
+          <View style={styles.searchOverMapBox}>{searchBar}</View>
+        </View>
+      )}
 
       {/* Map controls, bottom right above the panel: mode toggle, filters, locate-me. */}
       <View style={[styles.controls, { bottom: wide ? 24 : PANEL_HEIGHT + insets.bottom + 14 }]} pointerEvents="box-none">
-        <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />
-        <Pressable
-          onPress={() => router.push('/filters')}
-          accessibilityRole="button"
-          accessibilityLabel="Filtros"
-          style={({ pressed }) => [styles.fab, { backgroundColor: t.bg, shadowColor: t.shadow, opacity: pressed ? 0.7 : 1 }]}
-        >
-          <Ionicons name="options-outline" size={22} color={t.text} />
-        </Pressable>
+        {!wide && <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} />}
+        {!wide && filtersButton}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="A minha localização"
@@ -242,17 +273,32 @@ export default function NearbyScreen() {
 
       <LocationDiagnostics visible={diagOpen} onClose={() => setDiagOpen(false)} state={loc.diagnosticsState} />
 
-      {/* Bottom panel */}
+      {/* Phones: bottom panel. Desktop: full-height sidebar with header, search, results, sources. */}
       <View
         style={[
           styles.panel,
           wide
-            ? [styles.sidebar, { top: insets.top + 150 }]
+            ? [styles.sidebar, { borderRightColor: t.border }]
             : { height: PANEL_HEIGHT + insets.bottom, paddingBottom: insets.bottom },
           { backgroundColor: t.bg, shadowColor: t.shadow },
         ]}
       >
-        {wide && locationBanner}
+        {wide && (
+          <>
+            <View style={styles.sidebarHeader}>
+              <Image source={require('../../assets/logo.png')} style={styles.appLogo} accessibilityLabel="" />
+              <View style={styles.flex}>
+                <Text style={[styles.appName, { color: t.text }]}>GasRadar</Text>
+                <Text style={[styles.appTag, { color: t.muted }]} numberOfLines={1}>
+                  {ev ? 'Postos de carregamento perto de si' : 'O combustível mais barato perto de si'}
+                </Text>
+              </View>
+              <ModeToggle value={prefs.mode} onChange={(mode) => prefs.update({ mode })} flat />
+            </View>
+            <View style={styles.sidebarFilters}>{filterChips}</View>
+            {locationBanner}
+          </>
+        )}
         {query.isPending && center == null ? (
           <Centered text="A obter a sua localização…" spinner />
         ) : query.isPending ? (
@@ -294,17 +340,15 @@ export default function NearbyScreen() {
               </Text>
             )}
             <View style={[styles.divider, { backgroundColor: t.border }]} />
-            {!wide && (
-              <Pressable
-                onPress={openList}
-                accessibilityRole="link"
-                accessibilityLabel="Ver lista completa"
-                hitSlop={6}
-                style={({ pressed }) => [styles.listLink, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Text style={[styles.listLinkText, { color: t.primary }]}>Ver lista ›</Text>
-              </Pressable>
-            )}
+            <Pressable
+              onPress={openList}
+              accessibilityRole="link"
+              accessibilityLabel="Ver lista completa"
+              hitSlop={6}
+              style={({ pressed }) => [styles.listLink, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.listLinkText, { color: t.primary }]}>Ver lista ›</Text>
+            </Pressable>
             {ev ? (
               <FlatList
                 data={restEv}
@@ -331,6 +375,12 @@ export default function NearbyScreen() {
             )}
           </>
         )}
+        {wide && (
+          <Text style={[styles.sources, { color: t.muted, borderTopColor: t.border }]}>
+            Preços: DGEG — Preços dos Combustíveis Online · Mapa © OpenStreetMap
+            {ev ? ' · Carregadores: Open Charge Map' : ''}
+          </Text>
+        )}
       </View>
     </View>
   );
@@ -350,7 +400,6 @@ function Centered({ text, spinner, children }: { text: string; spinner?: boolean
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   top: { position: 'absolute', left: 12, right: 12, top: 0, gap: 8, zIndex: 1000 },
-  topWide: { left: 16, right: undefined, width: SIDEBAR_WIDTH },
   chips: { marginHorizontal: -12, paddingHorizontal: 12 },
   dropdowns: { gap: 8, paddingVertical: 4, paddingHorizontal: 2 },
   listLink: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 4 },
@@ -383,7 +432,27 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -4 },
     elevation: 12,
   },
-  sidebar: { left: 16, bottom: 16, width: SIDEBAR_WIDTH, right: undefined, borderRadius: 24, paddingBottom: 12 },
+  // Docked to the left edge, full height; the map fills the rest of the window.
+  sidebar: {
+    top: 0,
+    left: 0,
+    bottom: 0,
+    right: undefined,
+    width: SIDEBAR_WIDTH,
+    borderRadius: 0,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    paddingTop: 18,
+    paddingBottom: 10,
+  },
+  sidebarHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  appLogo: { width: 40, height: 40, borderRadius: 10 },
+  appName: { fontSize: 20, fontWeight: '800' },
+  appTag: { fontSize: 12 },
+  sidebarFilters: { marginBottom: 12 },
+  searchOverMap: { position: 'absolute', top: 18, left: SIDEBAR_WIDTH, right: 0, alignItems: 'center', paddingHorizontal: 24, zIndex: 1000 },
+  searchOverMapBox: { width: '100%', maxWidth: 560 },
+  inlineBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  sources: { fontSize: 11, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
   refreshing: { position: 'absolute', right: 18, top: 18 },
   note: { fontSize: 12, marginTop: 6 },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 10 },

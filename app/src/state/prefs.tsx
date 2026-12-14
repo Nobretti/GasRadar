@@ -16,6 +16,8 @@ export interface Prefs {
   fuels: FuelCode[]; // at least one
   brands: string[]; // empty = all brands
   radiusKm: number;
+  /** Brand logos on station badges; off shows coloured initials (e.g. for store screenshots). */
+  showLogos: boolean;
   ev: EvPrefs;
 }
 
@@ -24,6 +26,7 @@ const DEFAULTS: Prefs = {
   fuels: ['gasolina_95'],
   brands: [],
   radiusKm: 5,
+  showLogos: true,
   ev: { connectors: [], minKw: 0, car: DEFAULT_CAR },
 };
 
@@ -37,6 +40,7 @@ function parseStored(s: string): Prefs {
     fuels,
     brands: Array.isArray(raw.brands) ? raw.brands : DEFAULTS.brands,
     radiusKm: typeof raw.radiusKm === 'number' ? raw.radiusKm : DEFAULTS.radiusKm,
+    showLogos: typeof raw.showLogos === 'boolean' ? raw.showLogos : DEFAULTS.showLogos,
     ev: {
       connectors: Array.isArray(ev.connectors) ? ev.connectors : DEFAULTS.ev.connectors,
       minKw: typeof ev.minKw === 'number' ? ev.minKw : DEFAULTS.ev.minKw,

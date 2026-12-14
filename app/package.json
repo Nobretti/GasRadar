@@ -42,6 +42,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export --platform web",
+    "web:deploy": "expo export --platform web && npx eas-cli@latest deploy --prod",
     "lint": "expo lint",
     "android:apk": "npx eas-cli@latest build --platform android --profile apk",
     "android:aab": "npx eas-cli@latest build --platform android --profile production"

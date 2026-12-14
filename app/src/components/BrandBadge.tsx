@@ -1,8 +1,10 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { brandColor, brandInitials, brandLogo } from '../lib/brands';
+import { usePrefs } from '../state/prefs';
 
 export function BrandBadge({ brand, label, size = 40 }: { brand: string; label: string; size?: number }) {
-  const logo = brandLogo(brand);
+  const { showLogos } = usePrefs();
+  const logo = showLogos ? brandLogo(brand) : undefined;
   const round = { width: size, height: size, borderRadius: size / 2 };
 
   if (logo) {

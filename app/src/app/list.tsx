@@ -1,5 +1,6 @@
 import type { EvStationResult, StationResult } from '@gasradar/shared';
 import { estimateChargeMinutes, formatChargeTime } from '@gasradar/shared/chargeTime';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,8 +10,8 @@ import { EvBadge, LiveBadge } from '../components/EvStation';
 import { CheapestIcon, GoIcon } from '../components/Icons';
 import { DEFAULT_ORIGIN } from '../config';
 import { connectorLabel, formatKw } from '../lib/ev';
-import { formatAge, formatDistance, formatPrice, isStale } from '../lib/format';
-import { byFuelOrder, fuelLabel, fuelShort } from '../lib/fuels';
+import { formatAge, formatDistance, formatPrice, formatUpdated, isStale } from '../lib/format';
+import { byFuelOrder, fuelShort } from '../lib/fuels';
 import { openDirections } from '../lib/navigate';
 import { setPendingFocus, useEvStations, useFuelStations } from '../lib/stationQueries';
 import { usePrefs } from '../state/prefs';
@@ -53,15 +54,22 @@ export default function ListScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: t.surface }]}>
       <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: t.bg, borderBottomColor: t.border }]}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button">
-          <Text style={[styles.back, { color: t.primary }]}>‹ Mapa</Text>
-        </Pressable>
-        <Text style={[styles.title, { color: t.text }]}>{ev ? 'Postos de carregamento' : 'Postos de combustível'}</Text>
-        <Text style={[styles.subtitle, { color: t.muted }]} numberOfLines={1}>
-          {ev ? '' : `${prefs.fuels.map(fuelShort).join(', ')} · `}
-          {where}
-          {data ? ` · até ${data.radius_km} km` : ''}
-        </Text>
+        {/* Same width as the list below, so it lines up on desktop. */}
+        <View style={styles.headerInner}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            hitSlop={10}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.back, { color: t.primary }]}>‹ Mapa</Text>
+          </Pressable>
+          <Text style={[styles.title, { color: t.text }]}>{ev ? 'Postos de carregamento' : 'Postos de combustível'}</Text>
+          <Text style={[styles.subtitle, { color: t.muted }]} numberOfLines={1}>
+            {ev ? '' : `${prefs.fuels.map(fuelShort).join(', ')} · `}
+            {where}
+            {data ? ` · até ${data.radius_km} km` : ''}
+          </Text>
+        </View>
       </View>
 
       {query.isPending ? (
@@ -93,7 +101,9 @@ function FuelList({ stations, onShow, bottom }: { stations: StationResult[]; onS
   const ordered = useMemo(
     () =>
       [...stations].sort((a, b) =>
-        sort === 'distance' ? a.distance_m - b.distance_m : (a.price ?? Infinity) - (b.price ?? Infinity) || a.distance_m - b.distance_m,
+        sort === 'distance'
+          ? a.distance_m - b.distance_m
+          : (a.price ?? Infinity) - (b.price ?? Infinity) || a.distance_m - b.distance_m,
       ),
     [stations, sort],
   );
@@ -145,64 +155,69 @@ function FuelCard({
   onShow: () => void;
 }) {
   const t = useTheme();
+  const [open, setOpen] = useState(false);
   const stale = isStale(s.reported_at);
   const isCheapest = s.price != null && s.price === cheapest;
   const diff = s.price != null && cheapest != null ? s.price - cheapest : null;
   const vsAverage = s.price != null && average != null ? (average - s.price) * TANK_L : null;
 
   return (
-    <Pressable onPress={onShow} style={({ pressed }) => [styles.card, { backgroundColor: t.bg, opacity: pressed ? 0.85 : 1 }]}>
-      <View style={styles.cardTop}>
-        <Text style={[styles.rank, { color: t.muted }]}>{rank}</Text>
-        <BrandBadge brand={s.brand} label={s.brand_label} size={44} />
-        <View style={styles.info}>
-          <Text style={[styles.name, { color: t.text }]} numberOfLines={1}>
-            {s.name}
-          </Text>
-          <Text style={[styles.sub, { color: t.muted }]} numberOfLines={1}>
-            {s.brand_label}
-          </Text>
-          <Text style={[styles.sub, { color: t.muted }]} numberOfLines={1}>
-            {[s.address, s.locality ?? s.municipality].filter(Boolean).join(', ') || '—'}
-          </Text>
-        </View>
-        <View style={styles.priceCol}>
-          <Text style={[styles.price, { color: stale ? t.muted : t.text }]} numberOfLines={1}>
-            {formatPrice(s.price)}
-          </Text>
-          {s.fuel && (
-            <Text style={[styles.fuel, { color: t.muted }]} numberOfLines={2}>
-              {fuelLabel(s.fuel)}
-            </Text>
-          )}
-        </View>
-      </View>
+    <View style={[styles.card, { backgroundColor: t.bg }]}>
+      <CardHeader
+        open={open}
+        onToggle={() => setOpen((o) => !o)}
+        rank={rank}
+        badge={<BrandBadge brand={s.brand} label={s.brand_label} size={40} />}
+        name={s.name}
+        // The update time stays visible next to the price (DGEG's reuse terms).
+        sub={
+          <>
+            {formatDistance(s.distance_m)}
+            {s.reported_at ? (
+              <Text style={stale ? styles.staleText : undefined}>
+                {' · '}
+                {stale ? '⚠ ' : ''}
+                {formatUpdated(s.reported_at)}
+              </Text>
+            ) : null}
+          </>
+        }
+        value={formatPrice(s.price)}
+        valueColor={stale ? t.muted : isCheapest ? t.primary : t.text}
+        caption={s.fuel ? fuelShort(s.fuel) : undefined}
+      />
 
-      <View style={styles.tags}>
-        <Tag text={`📍 ${formatDistance(s.distance_m)}`} />
-        {isCheapest ? (
-          <Tag icon={<CheapestIcon size={15} color="#FFFFFF" />} color={t.primary} strong />
-        ) : diff != null ? (
-          <Tag text={`+${perLitre(diff)}/L`} />
-        ) : null}
-        {s.price != null && <Tag text={`Depósito ${TANK_L} L: ${money(s.price * TANK_L)}`} />}
-        {vsAverage != null && vsAverage > 0.005 && <Tag text={`Poupa ${money(vsAverage)} vs média`} color={t.primary} />}
-        {s.reported_at && <Tag text={stale ? `⚠ Preço ${formatAge(s.reported_at)}` : `Atualizado ${formatAge(s.reported_at)}`} warn={stale} />}
-      </View>
-
-      {s.prices.length > 1 && (
-        <View style={styles.others}>
-          {byFuelOrder(s.prices.slice(1)).map((p) => (
-            <View key={p.fuel} style={[styles.otherPill, { backgroundColor: t.surface }]}>
-              <Text style={[styles.otherFuel, { color: t.muted }]}>{fuelShort(p.fuel)}</Text>
-              <Text style={[styles.otherPrice, { color: t.text }]}>{formatPrice(p.price)}</Text>
+      {open && (
+        <View style={styles.details}>
+          <Text style={[styles.sub, { color: t.muted }]}>
+            {[s.brand_label, s.address, s.locality ?? s.municipality].filter(Boolean).join(' · ')}
+          </Text>
+          <View style={styles.tags}>
+            {isCheapest ? (
+              <Tag icon={<CheapestIcon size={15} color="#FFFFFF" />} text="Mais barato" color={t.primary} strong />
+            ) : diff != null ? (
+              <Tag text={`+${perLitre(diff)}/L que o mais barato`} />
+            ) : null}
+            {s.price != null && <Tag text={`Depósito ${TANK_L} L: ${money(s.price * TANK_L)}`} />}
+            {vsAverage != null && vsAverage > 0.005 && <Tag text={`Poupa ${money(vsAverage)} vs média`} color={t.primary} />}
+            {s.reported_at && (
+              <Tag text={`DGEG · atualizado ${formatUpdated(s.reported_at)} (${formatAge(s.reported_at)})`} warn={stale} />
+            )}
+          </View>
+          {s.prices.length > 1 && (
+            <View style={styles.others}>
+              {byFuelOrder(s.prices.slice(1)).map((p) => (
+                <View key={p.fuel} style={[styles.otherPill, { backgroundColor: t.surface }]}>
+                  <Text style={[styles.otherFuel, { color: t.muted }]}>{fuelShort(p.fuel)}</Text>
+                  <Text style={[styles.otherPrice, { color: t.text }]}>{formatPrice(p.price)}</Text>
+                </View>
+              ))}
             </View>
-          ))}
+          )}
+          <Actions name={s.name} lat={s.lat} lng={s.lng} onShow={onShow} />
         </View>
       )}
-
-      <Actions name={s.name} lat={s.lat} lng={s.lng} onShow={onShow} />
-    </Pressable>
+    </View>
   );
 }
 
@@ -219,7 +234,9 @@ function EvList({ stations, onShow, bottom }: { stations: EvStationResult[]; onS
   const ordered = useMemo(
     () =>
       [...withTime].sort((a, b) =>
-        sort === 'time' ? (a.est?.minutes ?? Infinity) - (b.est?.minutes ?? Infinity) || a.s.distance_m - b.s.distance_m : a.s.distance_m - b.s.distance_m,
+        sort === 'time'
+          ? (a.est?.minutes ?? Infinity) - (b.est?.minutes ?? Infinity) || a.s.distance_m - b.s.distance_m
+          : a.s.distance_m - b.s.distance_m,
       ),
     [withTime, sort],
   );
@@ -247,7 +264,9 @@ function EvList({ stations, onShow, bottom }: { stations: EvStationResult[]; onS
           </Text>
         </View>
       }
-      renderItem={({ item, index }) => <EvCard station={item.s} est={item.est} rank={index + 1} onShow={() => onShow(item.s.id)} />}
+      renderItem={({ item, index }) => (
+        <EvCard station={item.s} est={item.est} rank={index + 1} onShow={() => onShow(item.s.id)} />
+      )}
     />
   );
 }
@@ -264,61 +283,112 @@ function EvCard({
   onShow: () => void;
 }) {
   const t = useTheme();
+  const [open, setOpen] = useState(false);
   return (
-    <Pressable onPress={onShow} style={({ pressed }) => [styles.card, { backgroundColor: t.bg, opacity: pressed ? 0.85 : 1 }]}>
-      <View style={styles.cardTop}>
-        <Text style={[styles.rank, { color: t.muted }]}>{rank}</Text>
-        <EvBadge kw={s.max_power_kw} size={44} />
-        <View style={styles.info}>
-          <Text style={[styles.name, { color: t.text }]} numberOfLines={1}>
-            {s.name}
-          </Text>
-          {!!s.operator && (
-            <Text style={[styles.sub, { color: t.muted }]} numberOfLines={1}>
-              {s.operator}
-            </Text>
-          )}
-          <Text style={[styles.sub, { color: t.muted }]} numberOfLines={1}>
-            {[s.address, s.locality].filter(Boolean).join(', ') || '—'}
-          </Text>
-        </View>
-        <View style={styles.priceCol}>
-          <Text style={[styles.price, { color: est ? t.text : t.muted }]}>{est ? formatChargeTime(est.minutes) : '—'}</Text>
-          <Text style={[styles.fuel, { color: t.muted }]} numberOfLines={2}>
-            {est ? `a ~${formatKw(est.power_kw)}` : 'potência desconhecida'}
-          </Text>
-        </View>
-      </View>
+    <View style={[styles.card, { backgroundColor: t.bg }]}>
+      <CardHeader
+        open={open}
+        onToggle={() => setOpen((o) => !o)}
+        rank={rank}
+        badge={<EvBadge kw={s.max_power_kw} size={40} />}
+        name={s.name}
+        sub={[formatDistance(s.distance_m), s.max_power_kw != null ? `até ${formatKw(s.max_power_kw)}` : null]
+          .filter(Boolean)
+          .join(' · ')}
+        value={est ? formatChargeTime(est.minutes) : '—'}
+        valueColor={est ? t.text : t.muted}
+        caption={est ? `a ~${formatKw(est.power_kw)}` : undefined}
+      />
 
-      <View style={styles.tags}>
-        <Tag text={`📍 ${formatDistance(s.distance_m)}`} />
-        {s.max_power_kw != null && <Tag text={`Até ${formatKw(s.max_power_kw)}`} />}
-        {s.live ? <LiveBadge live={s.live} compact /> : <Tag text="Estado em tempo real indisponível" />}
-        {!!s.usage_cost && <Tag text={`Preço: ${s.usage_cost}`} />}
-      </View>
-
-      {s.connectors.length > 0 && (
-        <View style={styles.others}>
-          {s.connectors.map((c, i) => (
-            <View key={i} style={[styles.otherPill, { backgroundColor: t.surface }]}>
-              <Text style={[styles.otherFuel, { color: t.muted }]}>
-                {connectorLabel(c.connector)} · {c.current}
-              </Text>
-              <Text style={[styles.otherPrice, { color: t.text }]}>
-                {formatKw(c.power_kw)}
-                {c.quantity > 1 ? ` ×${c.quantity}` : ''}
-              </Text>
+      {open && (
+        <View style={styles.details}>
+          <Text style={[styles.sub, { color: t.muted }]}>
+            {[s.operator, s.address, s.locality].filter(Boolean).join(' · ') || '—'}
+          </Text>
+          <View style={styles.tags}>
+            {s.live ? <LiveBadge live={s.live} compact /> : <Tag text="Estado em tempo real indisponível" />}
+            {!!s.usage_cost && <Tag text={`Preço: ${s.usage_cost}`} />}
+            {!est && <Tag text="Potência desconhecida" />}
+          </View>
+          {s.connectors.length > 0 && (
+            <View style={styles.others}>
+              {s.connectors.map((c, i) => (
+                <View key={i} style={[styles.otherPill, { backgroundColor: t.surface }]}>
+                  <Text style={[styles.otherFuel, { color: t.muted }]}>
+                    {connectorLabel(c.connector)} · {c.current}
+                  </Text>
+                  <Text style={[styles.otherPrice, { color: t.text }]}>
+                    {formatKw(c.power_kw)}
+                    {c.quantity > 1 ? ` ×${c.quantity}` : ''}
+                  </Text>
+                </View>
+              ))}
             </View>
-          ))}
+          )}
+          <Actions name={s.name} lat={s.lat} lng={s.lng} onShow={onShow} />
         </View>
       )}
-
-      <Actions name={s.name} lat={s.lat} lng={s.lng} onShow={onShow} />
-    </Pressable>
+    </View>
   );
 }
 
 // ---------- Shared bits ----------
+
+/** The always-visible line of a list card; tapping it shows or hides the details. */
+function CardHeader({
+  open,
+  onToggle,
+  rank,
+  badge,
+  name,
+  sub,
+  value,
+  valueColor,
+  caption,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  rank: number;
+  badge: ReactNode;
+  name: string;
+  sub: ReactNode;
+  value: string;
+  valueColor: string;
+  caption?: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityHint={open ? 'Esconder detalhes' : 'Mostrar detalhes'}
+      style={({ pressed }) => [styles.cardTop, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Text style={[styles.rank, { color: t.muted }]}>{rank}</Text>
+      {badge}
+      <View style={styles.info}>
+        <Text style={[styles.name, { color: t.text }]} numberOfLines={1}>
+          {name}
+        </Text>
+        <Text style={[styles.sub, { color: t.muted }]} numberOfLines={1}>
+          {sub}
+        </Text>
+      </View>
+      <View style={styles.priceCol}>
+        <Text style={[styles.price, { color: valueColor }]} numberOfLines={1}>
+          {value}
+        </Text>
+        {caption && (
+          <Text style={[styles.fuel, { color: t.muted }]} numberOfLines={1}>
+            {caption}
+          </Text>
+        )}
+      </View>
+      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={t.muted} />
+    </Pressable>
+  );
+}
 
 function Actions({ name, lat, lng, onShow }: { name: string; lat: number; lng: number; onShow: () => void }) {
   const t = useTheme();
@@ -354,7 +424,7 @@ function Tag({
 }) {
   const t = useTheme();
   const bg = warn ? '#FEF3C7' : strong && color ? color : t.surface;
-  const fg = warn ? '#92400E' : strong ? '#FFFFFF' : color ?? t.muted;
+  const fg = warn ? '#92400E' : strong ? '#FFFFFF' : (color ?? t.muted);
   return (
     <View style={[styles.tag, { backgroundColor: bg }]}>
       {icon}
@@ -422,11 +492,12 @@ function Centered({ text, spinner, children }: { text: string; spinner?: boolean
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { paddingHorizontal: 18, paddingBottom: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { paddingHorizontal: 18, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerInner: { gap: 4, width: '100%', maxWidth: 640 - 28, alignSelf: 'center' },
   back: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
   title: { fontSize: 24, fontWeight: '800' },
   subtitle: { fontSize: 13 },
-  listContent: { padding: 14, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  listContent: { padding: 14, gap: 8, width: '100%', maxWidth: 640, alignSelf: 'center' },
   listHeader: { gap: 12, marginBottom: 2 },
   summary: { flexDirection: 'row', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 8 },
   summaryItem: { flex: 1, alignItems: 'center', gap: 2 },
@@ -436,9 +507,9 @@ const styles = StyleSheet.create({
   sortChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
   note: { fontSize: 12 },
   card: {
-    borderRadius: 18,
-    padding: 14,
-    gap: 10,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
     shadowColor: '#000',
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -446,16 +517,26 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  details: { gap: 10, marginTop: 12 },
+  staleText: { color: '#B45309' },
   rank: { width: 18, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   info: { flex: 1, gap: 1 },
   name: { fontSize: 16, fontWeight: '700' },
   sub: { fontSize: 12 },
   priceCol: { alignItems: 'flex-end', maxWidth: '38%' },
   // flexShrink: long names/prices wrap or cut instead of running past the card edge.
-  price: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  price: { fontSize: 19, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   fuel: { fontSize: 11, fontWeight: '600', marginTop: 1, textAlign: 'right' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, maxWidth: '100%' },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    maxWidth: '100%',
+  },
   tagText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
   others: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   otherPill: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, maxWidth: '100%' },

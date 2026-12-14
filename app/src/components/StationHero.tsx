@@ -3,7 +3,7 @@ import type { StationResult } from '@gasradar/shared';
 import { BrandBadge } from './BrandBadge';
 import { CheapestIcon, GoIcon } from './Icons';
 import { byFuelOrder, fuelLabel, fuelShort } from '../lib/fuels';
-import { formatAge, formatDistance, formatPrice, isStale } from '../lib/format';
+import { formatAge, formatDistance, formatPrice, formatUpdated, isStale } from '../lib/format';
 import { openDirections } from '../lib/navigate';
 import { useTheme } from '../theme';
 
@@ -37,8 +37,13 @@ export function StationHero({ station, cheapest }: { station: StationResult; che
           </Text>
           <Text style={[styles.meta, { color: t.muted }]} numberOfLines={2}>
             {station.fuel ? fuelLabel(station.fuel) : 'Preço indisponível'} · {formatDistance(station.distance_m)}
-            {station.reported_at ? ` · ${formatAge(station.reported_at)}` : ''}
           </Text>
+          {station.reported_at && (
+            // DGEG's reuse terms: name the source and the date-time of the last price update.
+            <Text style={[styles.updated, { color: stale ? '#B45309' : t.muted }]} numberOfLines={1}>
+              {stale ? '⚠ ' : ''}DGEG · {formatUpdated(station.reported_at)} ({formatAge(station.reported_at)})
+            </Text>
+          )}
         </View>
         <Pressable
           accessibilityRole="button"
@@ -73,6 +78,7 @@ const styles = StyleSheet.create({
   bottom: { justifyContent: 'space-between' },
   price: { fontSize: 36, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   meta: { fontSize: 13, marginTop: 2 },
+  updated: { fontSize: 12, marginTop: 2 },
   go: { paddingHorizontal: 26, paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   others: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   otherPill: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },

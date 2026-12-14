@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StationResult } from '@gasradar/shared';
 import { BrandBadge } from './BrandBadge';
 import { fuelShort } from '../lib/fuels';
-import { formatDistance, formatPrice, isStale } from '../lib/format';
+import { formatDistance, formatPrice, formatUpdated, isStale } from '../lib/format';
 import { useTheme } from '../theme';
 
 export function StationRow({
@@ -26,7 +26,14 @@ export function StationRow({
           {station.name}
         </Text>
         <Text style={[styles.sub, { color: t.muted }]} numberOfLines={1}>
-          {formatDistance(station.distance_m)} · {station.locality ?? station.municipality ?? station.brand_label}
+          {[
+            formatDistance(station.distance_m),
+            // When the station reported this price (DGEG's reuse terms ask for it next to the price).
+            station.reported_at ? formatUpdated(station.reported_at) : null,
+            station.locality ?? station.municipality ?? station.brand_label,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
       </View>
       <View style={styles.priceCol}>

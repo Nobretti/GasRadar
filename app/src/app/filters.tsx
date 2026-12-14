@@ -1,7 +1,7 @@
 import Slider from '@react-native-community/slider';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { api } from '../api/client';
 import { BrandBadge } from '../components/BrandBadge';
 import { FUELS_BY_GROUP, toggleFuel } from '../lib/fuels';
@@ -101,9 +101,26 @@ export default function FiltersScreen() {
         Se não houver postos neste raio, a pesquisa é alargada automaticamente.
       </Text>
 
+      <Text style={[styles.section, { color: t.muted }]}>APRESENTAÇÃO</Text>
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <Text style={[styles.groupLabel, { color: t.text }]}>Logótipos das marcas</Text>
+          <Text style={[styles.hint, { color: t.muted }]}>Desligado: mostra as iniciais da marca.</Text>
+        </View>
+        <Switch
+          value={prefs.showLogos}
+          onValueChange={(v) => prefs.update({ showLogos: v })}
+          trackColor={{ true: t.primary, false: t.border }}
+          accessibilityLabel="Mostrar logótipos das marcas"
+        />
+      </View>
+
       <Text style={[styles.source, { color: t.muted }]}>
-        Preços: DGEG — Preços dos Combustíveis Online. Mapa de postos: © OpenStreetMap contributors.
-        {meta.data?.last_ingest_at ? `\nAtualizado ${new Date(meta.data.last_ingest_at).toLocaleString('pt-PT')}.` : ''}
+        Fonte dos preços: Direção-Geral de Energia e Geologia (DGEG) — Preços dos Combustíveis Online. Os
+        preços são comunicados pelos postos e podem não corresponder ao preço na bomba; junto a cada preço
+        aparece a data e hora da última atualização.
+        {'\n'}Mapa de postos: © OpenStreetMap contributors.
+        {meta.data?.last_ingest_at ? `\nÚltima consulta à DGEG: ${new Date(meta.data.last_ingest_at).toLocaleString('pt-PT')}.` : ''}
         {'\n'}Postos de carregamento: Open Charge Map (CC BY 4.0).
         {meta.data?.ev_last_ingest_at ? ` Atualizado ${new Date(meta.data.ev_last_ingest_at).toLocaleString('pt-PT')}.` : ''}
         {prefs.mode === 'ev' ? '\nTempos de carregamento são estimativas com base na potência do posto e no seu carro.' : ''}
@@ -205,5 +222,7 @@ const styles = StyleSheet.create({
   group: { gap: 6 },
   groupLabel: { fontSize: 14, fontWeight: '700' },
   hint: { fontSize: 12 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  switchText: { flex: 1, gap: 2 },
   source: { fontSize: 11, marginTop: 24, lineHeight: 16 },
 });
