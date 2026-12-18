@@ -124,7 +124,11 @@ export default function FiltersScreen() {
         {'\n'}Postos de carregamento: Open Charge Map (CC BY 4.0).
         {meta.data?.ev_last_ingest_at ? ` Atualizado ${new Date(meta.data.ev_last_ingest_at).toLocaleString('pt-PT')}.` : ''}
         {prefs.mode === 'ev' ? '\nTempos de carregamento são estimativas com base na potência do posto e no seu carro.' : ''}
+        {'\n'}As marcas e logótipos pertencem aos respetivos proprietários; o GasRadar não é afiliado a nenhuma delas.
       </Text>
+      <Pressable onPress={() => router.push('/privacidade')} hitSlop={8} accessibilityRole="link">
+        <Text style={[styles.privacy, { color: t.primary }]}>Política de privacidade ›</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -225,4 +229,5 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   switchText: { flex: 1, gap: 2 },
   source: { fontSize: 11, marginTop: 24, lineHeight: 16 },
+  privacy: { fontSize: 13, fontWeight: '700' },
 });

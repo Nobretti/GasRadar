@@ -379,6 +379,10 @@ export default function NearbyScreen() {
           <Text style={[styles.sources, { color: t.muted, borderTopColor: t.border }]}>
             Preços: DGEG — Preços dos Combustíveis Online · Mapa © OpenStreetMap
             {ev ? ' · Carregadores: Open Charge Map' : ''}
+            {' · '}
+            <Text style={{ color: t.primary }} onPress={() => router.push('/privacidade')} accessibilityRole="link">
+              Privacidade
+            </Text>
           </Text>
         )}
       </View>

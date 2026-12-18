@@ -26,7 +26,7 @@ const DEFAULTS: Prefs = {
   fuels: ['gasolina_95'],
   brands: [],
   radiusKm: 5,
-  showLogos: true,
+  showLogos: false,
   ev: { connectors: [], minKw: 0, car: DEFAULT_CAR },
 };
 

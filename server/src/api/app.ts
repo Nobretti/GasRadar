@@ -66,7 +66,12 @@ const geocodeQuery = z.object({
 
 export async function buildApp() {
   const app = Fastify({
-    logger: { level: process.env.LOG_LEVEL ?? 'info' },
+    // Privacy: request logs keep only method and path. No query string (it carries the user's
+    // coordinates and search text) and no client IP. The privacy policy (/privacidade) relies on this.
+    logger: {
+      level: process.env.LOG_LEVEL ?? 'info',
+      serializers: { req: (req: { method: string; url: string }) => ({ method: req.method, path: req.url.split('?')[0] }) },
+    },
     // Trust only the nearest N proxies (a client can't spoof its IP with its own X-Forwarded-For).
     trustProxy: config.trustProxyHops > 0 ? (_addr: string, hop: number) => hop < config.trustProxyHops : false,
   });
